@@ -1,4 +1,5 @@
-import { Hono, type Context } from "hono";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { UserProfileSchema } from "./schemas/userProfile.js";
 import { ContactRequestSchema } from "./schemas/contact.js";
@@ -12,6 +13,7 @@ import {
 	parseSharedOccupationsParam,
 	scoreFromFitPercent,
 	resolveOccupationShortDescription,
+	isUsageEventName,
 } from "@azuki/shared";
 import { POPULARITY_INDEX } from "@azuki/shared/server-data";
 import { occupationMatchMeta } from "./occupationMeta";
@@ -34,7 +36,18 @@ import {
 	resolvePreferredJobVacancyNames,
 } from "./matching/resolvePreferredJobs.js";
 import { resolveLocationFromCoordinates } from "./nominatim/client.js";
-import { createSharedRateLimiter, getClientIp } from "./rateLimit.js";
+import {
+	listDays,
+	readUsageStats,
+	recordUsageEvent,
+	usageDayKey,
+} from "./usageEvents.js";
+import {
+	createRateLimiter,
+	createSharedRateLimiter,
+	getClientIp,
+	rateLimitKey,
+} from "./rateLimit.js";
 import { runEval } from "../eval/run.js";
 import { z } from "zod";
 import { getSupabase } from "./supabase.js";
@@ -63,6 +76,19 @@ const isReverseGeocodeRequestAllowed = createSharedRateLimiter({
 	windowMs: REVERSE_GEOCODE_RATE_LIMIT_WINDOW_MS,
 	max: REVERSE_GEOCODE_RATE_LIMIT_MAX,
 });
+
+// Nutzungszahlen: nur im Arbeitsspeicher begrenzt, damit ein einzelner Client
+// die Zähler nicht beliebig aufbläht. Bewusst nicht über die gemeinsame
+// DynamoDB-Tabelle, damit für das Zählen keine IP-Adresse gespeichert wird.
+const USAGE_EVENT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+// Großzügig: eine Schulklasse hinter einer Adresse erzeugt einige Hundert
+// Ereignisse pro Durchlauf.
+const USAGE_EVENT_RATE_LIMIT_MAX = 3000;
+const usageEventLimiter = createRateLimiter({
+	windowMs: USAGE_EVENT_RATE_LIMIT_WINDOW_MS,
+	max: USAGE_EVENT_RATE_LIMIT_MAX,
+});
+const isUsageEventAllowed = (ip: string) => usageEventLimiter(rateLimitKey(ip));
 
 // LLM routes, per client. Without these a single client could use up the
 // daily token budget (ai/dailyBudget.ts) for everyone. Sized so a group
@@ -126,6 +152,15 @@ app.use(
 		allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
 	}),
 );
+
+// Eval und Personas sind interne Werkzeuge aus der Entwicklung. Wo sie nicht
+// gebraucht werden (AWS-Betrieb, INTERNAL_TOOLS=off), existieren ihre Routen
+// nicht; das Passwort schützt dann nur noch die Nutzungszahlen.
+if (process.env.INTERNAL_TOOLS?.trim() === "off") {
+	for (const path of ["/api/eval/*", "/api/personas", "/api/personas/*"]) {
+		app.all(path, (c) => c.json({ error: "Not found" }, 404));
+	}
+}
 
 const EvalRunRequestSchema = z.object({
 	systemPrompt: z.string().min(1),
@@ -199,7 +234,74 @@ function isAuthorized(c: Context): boolean {
 		return !IS_PRODUCTION;
 	}
 	const provided = c.req.header("x-app-password");
-	return provided === APP_PASSWORD;
+	return provided !== undefined && isSamePassword(provided, APP_PASSWORD);
+}
+
+/** Vergleich ohne Laufzeitunterschied, der das Passwort verraten könnte. */
+function isSamePassword(provided: string, expected: string): boolean {
+	const digest = (value: string) => createHash("sha256").update(value).digest();
+	return timingSafeEqual(digest(provided), digest(expected));
+}
+
+// Sperre gegen das Durchprobieren des Passworts: Nach zu vielen falschen
+// Eingaben von einer Adresse werden alle passwortgeschützten Routen für
+// diese Adresse bis zum Ende des Zeitfensters abgelehnt, auch mit richtigem
+// Passwort. Anfragen ganz ohne Passwort zählen nicht als Versuch.
+// Gezählt wird über alle Lambda-Instanzen (DynamoDB); die Sperre selbst merkt
+// sich jede Instanz, sodass ein Angreifer höchstens einige zusätzliche
+// Versuche je Instanz bekommt.
+const PASSWORD_FAILURE_WINDOW_MS = 10 * 60 * 1000;
+const PASSWORD_FAILURE_MAX = 10;
+const MAX_TRACKED_LOCKS = 10_000;
+const isPasswordFailureAllowed = createSharedRateLimiter({
+	name: "password-failure",
+	windowMs: PASSWORD_FAILURE_WINDOW_MS,
+	max: PASSWORD_FAILURE_MAX,
+});
+const passwordLockedUntil = new Map<string, number>();
+
+function tooManyPasswordAttempts(c: Context, lockedUntil: number): Response {
+	const retryAfter = Math.max(1, Math.ceil((lockedUntil - Date.now()) / 1000));
+	c.header("Retry-After", String(retryAfter));
+	return c.json({ error: "Too many failed attempts" }, 429);
+}
+
+const passwordLock: MiddlewareHandler = async (c, next) => {
+	const provided = c.req.header("x-app-password");
+	const clientIp = getClientIp(c);
+	if (!APP_PASSWORD || provided === undefined || clientIp === "unknown") {
+		return next();
+	}
+	const lockedUntil = passwordLockedUntil.get(clientIp);
+	if (lockedUntil !== undefined) {
+		if (lockedUntil > Date.now()) {
+			return tooManyPasswordAttempts(c, lockedUntil);
+		}
+		passwordLockedUntil.delete(clientIp);
+	}
+	if (isSamePassword(provided, APP_PASSWORD)) {
+		return next();
+	}
+	if (await isPasswordFailureAllowed(clientIp)) {
+		return next();
+	}
+	console.warn("Password lock engaged after repeated failed attempts");
+	if (passwordLockedUntil.size >= MAX_TRACKED_LOCKS) {
+		passwordLockedUntil.clear();
+	}
+	const until = Date.now() + PASSWORD_FAILURE_WINDOW_MS;
+	passwordLockedUntil.set(clientIp, until);
+	return tooManyPasswordAttempts(c, until);
+};
+
+for (const path of [
+	"/api/unlock",
+	"/api/stats",
+	"/api/eval/*",
+	"/api/personas",
+	"/api/personas/*",
+]) {
+	app.use(path, passwordLock);
 }
 
 async function generateUniqueSlug(name: string): Promise<string> {
@@ -217,6 +319,43 @@ async function generateUniqueSlug(name: string): Promise<string> {
 	const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
 	return `${base}-${stamp.slice(0, 12)}`;
 }
+
+// Anonyme Nutzungszahlen (backend/src/usageEvents.ts). Antwortet immer mit
+// 204, damit die App nie auf den Zähler wartet oder an ihm scheitert.
+app.post("/api/event", async (c) => {
+	let body: unknown;
+	try {
+		body = await c.req.json();
+	} catch {
+		return c.body(null, 204);
+	}
+	const name = (body as { name?: unknown } | null)?.name;
+	if (!isUsageEventName(name) || !isUsageEventAllowed(getClientIp(c))) {
+		return c.body(null, 204);
+	}
+	await recordUsageEvent(name);
+	return c.body(null, 204);
+});
+
+app.get("/api/stats", async (c) => {
+	if (!isAuthorized(c)) {
+		return c.json({ error: "Unauthorized" }, 401);
+	}
+	const today = usageDayKey();
+	const to = c.req.query("to") ?? today;
+	const from = c.req.query("from") ?? to;
+	const days = listDays(from, to);
+	if (!days) {
+		return c.json({ error: "Invalid date range" }, 400);
+	}
+	try {
+		return c.json({ from, to, ...(await readUsageStats(days)) });
+	} catch (err) {
+		const reason = err instanceof Error ? err.message : String(err);
+		console.error(`Usage stats error: ${reason}`);
+		return c.json({ error: "Stats unavailable" }, 502);
+	}
+});
 
 app.post("/api/unlock", (c) => {
 	if (!isAuthorized(c)) {

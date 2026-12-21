@@ -10,6 +10,7 @@ import {
 	type FormErrors,
 	type Under16,
 } from "./contactCardFormValidation";
+import { trackUsage } from "../../analytics/trackUsage";
 
 /**
  * Form state and submission for the consultation request, shared by the in-app
@@ -56,6 +57,7 @@ export function useContactForm() {
 		setIsSubmitting(true);
 		try {
 			await submitContactRequest(payload);
+			trackUsage("contact_submitted");
 			setSubmitted(true);
 		} catch (err) {
 			console.error("Contact form submission failed:", err);

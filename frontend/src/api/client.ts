@@ -477,16 +477,46 @@ export async function fetchSharedVacancies(
 	return res.json();
 }
 
-export async function unlock(password: string): Promise<boolean> {
+/** "locked": zu viele falsche Eingaben, der Server sperrt vorübergehend. */
+export async function unlock(
+	password: string,
+): Promise<"ok" | "wrong" | "locked"> {
 	const res = await fetch(`${API_BASE}/unlock`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json", "x-app-password": password },
 	});
 	if (res.ok) {
 		setAppPassword(password);
-		return true;
+		return "ok";
 	}
-	return false;
+	return res.status === 429 ? "locked" : "wrong";
+}
+
+export class UnauthorizedError extends Error {}
+
+/** Anonyme Nutzungszahlen je Tag und als Summe (passwortgeschützt). */
+export async function fetchUsageStats(
+	from: string,
+	to: string,
+): Promise<{
+	from: string;
+	to: string;
+	days: Record<string, Record<string, number>>;
+	total: Record<string, number>;
+}> {
+	const params = new URLSearchParams({ from, to });
+	const res = await fetch(`${API_BASE}/stats?${params.toString()}`, {
+		headers: headers(),
+	});
+	if (res.status === 401) {
+		appPassword = null;
+		sessionStorage.removeItem(APP_PASSWORD_STORAGE_KEY);
+		throw new UnauthorizedError("Unauthorized");
+	}
+	if (!res.ok) {
+		throw new Error(`fetchUsageStats failed: ${res.status}`);
+	}
+	return res.json();
 }
 
 export async function fetchVacancies(

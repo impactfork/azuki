@@ -10,6 +10,7 @@ import { content } from "../content";
 import { ROUTE_PATHS } from "../routing/routes";
 import { useAppStore } from "../store/useAppStore";
 import { useMatchResultsStore } from "../store/useMatchResultsStore";
+import { trackUsage } from "../analytics/trackUsage";
 
 export async function shareProfileLink(): Promise<void> {
 	const profile = useAppStore.getState().profile;
@@ -36,6 +37,7 @@ export async function shareProfileLink(): Promise<void> {
 			text: content["profile.share.text"],
 			url: url.toString(),
 		});
+		trackUsage("share_profile");
 	} catch (err) {
 		if (err instanceof DOMException && err.name === "AbortError") {
 			return;

@@ -25,6 +25,7 @@ export const ROUTE_PATHS = {
 	eval: "/eval",
 	personas: "/personas",
 	personaDetail: "/personas/:id",
+	stats: "/stats",
 	profile: "/profile",
 	about: "/about",
 	contact: "/contact",

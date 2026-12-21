@@ -3,12 +3,18 @@ import { isAuthenticated, unlock } from "../../api/client";
 
 interface Props {
 	children: ReactNode;
+	title?: string;
+	description?: string;
 }
 
-export function EvalAuthGate({ children }: Props) {
+export function EvalAuthGate({
+	children,
+	title = "Eval",
+	description = "Passwort eingeben, um auf das Eval-Tool zuzugreifen.",
+}: Props) {
 	const [unlocked, setUnlocked] = useState(isAuthenticated());
 	const [password, setPassword] = useState("");
-	const [error, setError] = useState(false);
+	const [error, setError] = useState<"wrong" | "locked" | null>(null);
 	const [loading, setLoading] = useState(false);
 
 	if (unlocked) {
@@ -21,22 +27,20 @@ export function EvalAuthGate({ children }: Props) {
 			return;
 		}
 		setLoading(true);
-		setError(false);
-		const ok = await unlock(password.trim());
+		setError(null);
+		const result = await unlock(password.trim());
 		setLoading(false);
-		if (ok) {
+		if (result === "ok") {
 			setUnlocked(true);
 		} else {
-			setError(true);
+			setError(result);
 		}
 	}
 
 	return (
 		<div className="flex flex-col items-center justify-center min-h-[100dvh] px-8 bg-white">
-			<h1 className="text-2xl font-semibold mb-2">Eval</h1>
-			<p className="text-sm text-sky-shade-110 mb-6">
-				Passwort eingeben, um auf das Eval-Tool zuzugreifen.
-			</p>
+			<h1 className="text-2xl font-semibold mb-2">{title}</h1>
+			<p className="text-sm text-sky-shade-110 mb-6">{description}</p>
 			<form onSubmit={handleSubmit} className="w-full max-w-xs space-y-3">
 				<input
 					type="password"
@@ -44,7 +48,7 @@ export function EvalAuthGate({ children }: Props) {
 					value={password}
 					onChange={(e) => {
 						setPassword(e.target.value);
-						setError(false);
+						setError(null);
 					}}
 					placeholder="Passwort"
 					autoFocus
@@ -53,8 +57,10 @@ export function EvalAuthGate({ children }: Props) {
 					}`}
 				/>
 				{error && (
-					<p className="text-sm text-red-500 text-center">
-						Falsches Passwort. Bitte versuche es erneut.
+					<p role="alert" className="text-sm text-red-500 text-center">
+						{error === "locked"
+							? "Zu viele falsche Eingaben. Bitte versuche es in 10 Minuten erneut."
+							: "Falsches Passwort. Bitte versuche es erneut."}
 					</p>
 				)}
 				<button

@@ -42,6 +42,7 @@ import {
 import { useCollapsedTitleReveal } from "../collapsing-header/useCollapsedTitleReveal";
 import { warmPdfRuntime } from "../pdf/loadPdfAssets";
 import { ContactCard } from "../contact-card/ContactCard";
+import { trackUsage } from "../../analytics/trackUsage";
 
 const DEFAULT_TAG_FILTERS: OccupationTagsFilterState = {
 	selectedOccupationTypeTagIds: [],
@@ -183,6 +184,7 @@ export function ResultsPage() {
 				? favoritedWildcardOccupations
 				: wildcardOccupations;
 			await exportOccupationsPdf(visibleOccupations, wildcardsForExport);
+			trackUsage("pdf_results");
 		} catch (err) {
 			console.error("Failed to export occupations PDF:", err);
 		}
@@ -201,6 +203,7 @@ export function ResultsPage() {
 				text: content["results.share.text"],
 				url,
 			});
+			trackUsage("share_results");
 		} catch (err) {
 			if (err instanceof DOMException && err.name === "AbortError") {
 				return;

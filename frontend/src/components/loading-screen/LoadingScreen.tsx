@@ -8,6 +8,7 @@ import { LoadingProgressBar } from "./LoadingProgressBar";
 import { LottiePlayer } from "./LottiePlayer";
 import { LOADING_ANIMATION_URLS } from "./dotlottieLoader";
 import { ROUTE_PATHS } from "../../routing/routes";
+import { trackUsage } from "../../analytics/trackUsage";
 
 const SUCCESS_FREEZE_MS = 2000;
 const MIN_SUCCESS_MS = 3000;
@@ -107,6 +108,7 @@ export function LoadingScreen() {
 				return;
 			}
 			setMatchResults(matched);
+			trackUsage("match_completed");
 			navigate(ROUTE_PATHS.resultsList);
 		};
 

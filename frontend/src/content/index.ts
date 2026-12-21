@@ -844,7 +844,7 @@ export const content = {
 		"Passende Ausbildungen mit Erklärung und freien Stellen.",
 	"landing.data.title": "Deine Daten",
 	"landing.data.description":
-		"Kein Konto, keine Cookies, kein Tracking. Deine Antworten werden bei uns nicht gespeichert.",
+		"Kein Konto, keine Cookies, keine Profile. Deine Antworten werden bei uns nicht gespeichert. Wir zählen nur anonym, wie oft AzuKi genutzt wird.",
 	"landing.data.link": "Mehr zum Datenschutz",
 	"landing.professionals.title": "Für Lehrkräfte und Beratende",
 	"landing.professionals.description":

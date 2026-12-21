@@ -3,10 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const send = vi.fn();
 
 vi.mock("@aws-sdk/client-dynamodb", () => ({
-	DynamoDBClient: vi.fn(() => ({ send })),
-	UpdateItemCommand: vi.fn((input) => ({ kind: "update", input })),
-	QueryCommand: vi.fn((input) => ({ kind: "query", input })),
-	GetItemCommand: vi.fn((input) => ({ kind: "get", input })),
+	DynamoDBClient: vi.fn(function () {
+		return { send };
+	}),
+	UpdateItemCommand: vi.fn(function (input) {
+		return { kind: "update", input };
+	}),
+	QueryCommand: vi.fn(function (input) {
+		return { kind: "query", input };
+	}),
+	GetItemCommand: vi.fn(function (input) {
+		return { kind: "get", input };
+	}),
 }));
 
 async function loadApp() {

@@ -67,8 +67,30 @@ export interface ChatResponse {
 	tokensOutput?: number;
 }
 
-/** Bedrock requires max_tokens; OpenRouter falls back to the model limit. */
-const BEDROCK_DEFAULT_MAX_TOKENS = 4096;
+/**
+ * Bedrock requires max_tokens; OpenRouter falls back to the model limit.
+ * Generous, because a ranking of 20 occupations with reasons (and the
+ * 15-occupation batches of the generation scripts) must not be cut off.
+ */
+const BEDROCK_DEFAULT_MAX_TOKENS = 16_000;
+
+/**
+ * Reasoning tokens count against max_tokens. With reasoning on, callers'
+ * limits (e.g. 80 for the short description) get this much on top, so the
+ * limit keeps bounding the answer instead of starving it.
+ */
+const BEDROCK_REASONING_HEADROOM = 2048;
+
+/** Exported for tests. */
+export function bedrockMaxTokens(
+	requested: number | undefined,
+	effort: BedrockEffort,
+): number {
+	if (requested === undefined) {
+		return BEDROCK_DEFAULT_MAX_TOKENS;
+	}
+	return effort === "off" ? requested : requested + BEDROCK_REASONING_HEADROOM;
+}
 
 const JSON_INSTRUCTION =
 	"Antworte ausschließlich mit einem gültigen JSON-Objekt. Kein Markdown, keine Code-Fences, kein Text davor oder danach.";
@@ -156,7 +178,9 @@ function getBedrock(): BedrockRuntimeClient {
 	if (!_bedrock) {
 		_bedrock = new BedrockRuntimeClient({
 			region:
-				process.env.BEDROCK_REGION ?? process.env.AWS_REGION ?? "eu-central-1",
+				process.env.BEDROCK_REGION?.trim() ||
+				process.env.AWS_REGION?.trim() ||
+				"eu-central-1",
 		});
 	}
 	return _bedrock;
@@ -234,6 +258,8 @@ export function stripCodeFence(content: string): string {
 
 async function bedrockCompletion(request: ChatRequest): Promise<ChatResponse> {
 	const modelId = getBedrockModelId(request.task);
+	const effort = getBedrockEffort();
+	const maxTokens = bedrockMaxTokens(request.maxTokens, effort);
 	const { system, messages } = toBedrockMessages(
 		request.messages,
 		Boolean(request.json),
@@ -245,11 +271,9 @@ async function bedrockCompletion(request: ChatRequest): Promise<ChatResponse> {
 			messages,
 			// No temperature: Claude 5.5 models on Bedrock reject it as
 			// deprecated ("`temperature` is deprecated for this model").
-			inferenceConfig: {
-				maxTokens: request.maxTokens ?? BEDROCK_DEFAULT_MAX_TOKENS,
-			},
+			inferenceConfig: { maxTokens },
 			additionalModelRequestFields: bedrockReasoningFields(
-				getBedrockEffort(),
+				effort,
 				modelId,
 			) as never,
 		}),
@@ -259,9 +283,7 @@ async function bedrockCompletion(request: ChatRequest): Promise<ChatResponse> {
 		.map((block) => block.text ?? "")
 		.join("");
 	if (response.stopReason === "max_tokens") {
-		console.warn(
-			`LLM response hit maxTokens (${request.maxTokens ?? BEDROCK_DEFAULT_MAX_TOKENS}) on ${modelId}`,
-		);
+		console.warn(`LLM response hit maxTokens (${maxTokens}) on ${modelId}`);
 	}
 	return {
 		content: request.json ? stripCodeFence(text) : text,

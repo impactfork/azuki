@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import {
 	DEFAULT_BEDROCK_MODEL_ID,
+	bedrockMaxTokens,
 	bedrockReasoningFields,
 	getBedrockEffort,
 	getBedrockModelId,
@@ -151,5 +152,16 @@ describe("per-task model and reasoning", () => {
 		expect(
 			bedrockReasoningFields("medium", "eu.anthropic.claude-sonnet-5-5"),
 		).toEqual({ output_config: { effort: "medium" } });
+	});
+});
+
+describe("bedrockMaxTokens", () => {
+	test("adds headroom for reasoning to a caller's limit", () => {
+		expect(bedrockMaxTokens(80, "off")).toBe(80);
+		expect(bedrockMaxTokens(80, "low")).toBe(80 + 2048);
+	});
+
+	test("uses a generous default without a caller limit", () => {
+		expect(bedrockMaxTokens(undefined, "low")).toBe(16_000);
 	});
 });

@@ -1,8 +1,5 @@
-import {
-	DynamoDBClient,
-	GetItemCommand,
-	UpdateItemCommand,
-} from "@aws-sdk/client-dynamodb";
+import { GetItemCommand, UpdateItemCommand } from "@aws-sdk/client-dynamodb";
+import { getDynamoClient } from "../dynamoClient.js";
 
 /**
  * Daily token budget for LLM calls.
@@ -28,12 +25,6 @@ interface CachedUsage {
 }
 
 let cache: CachedUsage | null = null;
-let client: DynamoDBClient | null = null;
-
-function getClient(): DynamoDBClient {
-	client ??= new DynamoDBClient({});
-	return client;
-}
 
 function getConfig(): { table: string; limit: number } | null {
 	const table = process.env.LLM_BUDGET_TABLE?.trim();
@@ -58,7 +49,7 @@ async function currentUsage(table: string, day: string): Promise<number> {
 	if (cache && cache.day === day && Date.now() - cache.fetchedAt < CACHE_MS) {
 		return cache.tokens;
 	}
-	const result = await getClient().send(
+	const result = await getDynamoClient().send(
 		new GetItemCommand({ TableName: table, Key: { day: { S: day } } }),
 	);
 	const tokens = Number(result.Item?.tokens?.N ?? 0);
@@ -94,7 +85,7 @@ export async function recordTokenUsage(tokens: number): Promise<void> {
 	const day = dayKey();
 	const expiresAt = Math.floor(Date.now() / 1000) + RETENTION_DAYS * 86_400;
 	try {
-		await getClient().send(
+		await getDynamoClient().send(
 			new UpdateItemCommand({
 				TableName: config.table,
 				Key: { day: { S: day } },

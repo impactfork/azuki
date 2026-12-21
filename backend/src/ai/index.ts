@@ -1088,6 +1088,8 @@ export interface AiRankOptions {
 	model?: string;
 	systemPrompt?: string;
 	withContext?: boolean;
+	/** Return the pre-filter results without calling the LLM (rate limited). */
+	skipLlm?: boolean;
 }
 
 export async function aiRank(
@@ -1095,6 +1097,9 @@ export async function aiRank(
 	profile: UserProfile,
 	options: AiRankOptions = {},
 ): Promise<MatchResult> {
+	if (options.skipLlm) {
+		return fallbackResult(scored);
+	}
 	if (!(await isLlmAvailable())) {
 		console.warn(
 			"LLM unavailable (not configured or daily budget reached) — returning pre-filter results",

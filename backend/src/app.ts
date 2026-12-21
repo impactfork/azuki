@@ -34,7 +34,7 @@ import {
 	resolvePreferredJobVacancyNames,
 } from "./matching/resolvePreferredJobs.js";
 import { resolveLocationFromCoordinates } from "./nominatim/client.js";
-import { createRateLimiter, getClientIp } from "./rateLimit.js";
+import { createSharedRateLimiter, getClientIp } from "./rateLimit.js";
 import { runEval } from "../eval/run.js";
 import { z } from "zod";
 import { getSupabase } from "./supabase.js";
@@ -50,17 +50,52 @@ const occupations: Occupation[] = occupationsData as Occupation[];
 
 const CONTACT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const CONTACT_RATE_LIMIT_MAX = 200;
-const isContactRequestAllowed = createRateLimiter({
+const isContactRequestAllowed = createSharedRateLimiter({
+	name: "contact",
 	windowMs: CONTACT_RATE_LIMIT_WINDOW_MS,
 	max: CONTACT_RATE_LIMIT_MAX,
 });
 
 const REVERSE_GEOCODE_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const REVERSE_GEOCODE_RATE_LIMIT_MAX = 200;
-const isReverseGeocodeRequestAllowed = createRateLimiter({
+const isReverseGeocodeRequestAllowed = createSharedRateLimiter({
+	name: "reverse-geocode",
 	windowMs: REVERSE_GEOCODE_RATE_LIMIT_WINDOW_MS,
 	max: REVERSE_GEOCODE_RATE_LIMIT_MAX,
 });
+
+// LLM routes, per client. Without these a single client could use up the
+// daily token budget (ai/dailyBudget.ts) for everyone. Sized so a group
+// behind one address (a classroom) stays below them: one ranking and one
+// short description per questionnaire, one explanation per opened occupation.
+const LLM_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const MATCH_RATE_LIMIT_MAX = 40;
+const SHORT_DESCRIPTION_RATE_LIMIT_MAX = 40;
+const MATCH_EXPLANATIONS_RATE_LIMIT_MAX = 400;
+const isMatchRequestAllowed = createSharedRateLimiter({
+	name: "match",
+	windowMs: LLM_RATE_LIMIT_WINDOW_MS,
+	max: MATCH_RATE_LIMIT_MAX,
+});
+const isShortDescriptionRequestAllowed = createSharedRateLimiter({
+	name: "short-description",
+	windowMs: LLM_RATE_LIMIT_WINDOW_MS,
+	max: SHORT_DESCRIPTION_RATE_LIMIT_MAX,
+});
+const isMatchExplanationsRequestAllowed = createSharedRateLimiter({
+	name: "match-explanations",
+	windowMs: LLM_RATE_LIMIT_WINDOW_MS,
+	max: MATCH_EXPLANATIONS_RATE_LIMIT_MAX,
+});
+
+/** Requests without a determinable client are not limited. */
+async function isWithinRateLimit(
+	c: Context,
+	isAllowed: (key: string) => Promise<boolean>,
+): Promise<boolean> {
+	const clientIp = getClientIp(c);
+	return clientIp === "unknown" || isAllowed(clientIp);
+}
 
 // Real defense for the admin surface is APP_PASSWORD, not CORS:
 // auth is via the `x-app-password` request header (never auto-sent by
@@ -207,7 +242,13 @@ app.post("/api/match", async (c) => {
 	let topCandidates: ReturnType<typeof preFilter> = [];
 	try {
 		topCandidates = preFilter(occupations, profile, PREFILTER_TOP_K);
-		const result = await aiRank(topCandidates, profile);
+		// Over the limit: still answer, but with the pre-filter results
+		// instead of an LLM ranking.
+		const skipLlm = !(await isWithinRateLimit(c, isMatchRequestAllowed));
+		if (skipLlm) {
+			console.warn("Match rate limit reached — returning pre-filter results");
+		}
+		const result = await aiRank(topCandidates, profile, { skipLlm });
 		const wildcardOccupations = pickWildcardOccupations(
 			occupations,
 			new Set(result.occupations.map((o) => o.id)),
@@ -397,11 +438,7 @@ app.get("/api/vacancies/:refnr", async (c) => {
 });
 
 app.post("/api/reverse-geocode", async (c) => {
-	const reverseGeocodeClientIp = getClientIp(c);
-	if (
-		reverseGeocodeClientIp !== "unknown" &&
-		!isReverseGeocodeRequestAllowed(reverseGeocodeClientIp)
-	) {
+	if (!(await isWithinRateLimit(c, isReverseGeocodeRequestAllowed))) {
 		return c.json({ error: "Too many requests" }, 429);
 	}
 
@@ -429,11 +466,7 @@ app.post("/api/reverse-geocode", async (c) => {
 });
 
 app.post("/api/contact", async (c) => {
-	const contactClientIp = getClientIp(c);
-	if (
-		contactClientIp !== "unknown" &&
-		!isContactRequestAllowed(contactClientIp)
-	) {
+	if (!(await isWithinRateLimit(c, isContactRequestAllowed))) {
 		return c.json({ error: "Too many requests" }, 429);
 	}
 
@@ -477,6 +510,10 @@ const MatchExplanationsRequestSchema = z.object({
 });
 
 app.post("/api/occupations/:id/match-explanations", async (c) => {
+	if (!(await isWithinRateLimit(c, isMatchExplanationsRequestAllowed))) {
+		return c.json({ error: "Too many requests" }, 429);
+	}
+
 	const id = parseInt(c.req.param("id"), 10);
 	const occupation = occupations.find((o) => o.id === id);
 	if (!occupation) {
@@ -516,6 +553,10 @@ app.post("/api/occupations/:id/match-explanations", async (c) => {
 });
 
 app.post("/api/profile/short-description", async (c) => {
+	if (!(await isWithinRateLimit(c, isShortDescriptionRequestAllowed))) {
+		return c.json({ error: "Too many requests" }, 429);
+	}
+
 	let body: unknown;
 	try {
 		body = await c.req.json();

@@ -1,7 +1,8 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { handle } from "hono/aws-lambda";
 import app from "./app.js";
 import { SPA_INDEX_HTML } from "./generated/spaIndexTemplate.js";
+import { VERIFIED_VIEWER_IP } from "./rateLimit.js";
 
 /**
  * AWS Lambda entry point (Function URL behind CloudFront, see sst.config.ts).
@@ -10,7 +11,7 @@ import { SPA_INDEX_HTML } from "./generated/spaIndexTemplate.js";
  * Origin check: CloudFront adds x-azuki-origin with ORIGIN_SECRET to every
  * request. The Function URL itself is public, so requests without the secret
  * are rejected; otherwise callers could bypass CloudFront and spoof
- * CloudFront-Viewer-Address, which rate limiting trusts.
+ * x-azuki-viewer-ip, which rate limiting keys on.
  *
  * /results/*: CloudFront routes by path prefix only, so every /results/*
  * request lands here. Vercel sends only /results/<id> to the backend
@@ -18,7 +19,7 @@ import { SPA_INDEX_HTML } from "./generated/spaIndexTemplate.js";
  * client-side routes of the SPA (e.g. /results/apprenticeships), so they get
  * the SPA shell.
  */
-const OCCUPATION_PREVIEW_PATH = /^\/results\/\d+\/?$/;
+const OCCUPATION_PREVIEW_PATH = /^\/results\/\d+$/;
 
 export function isOccupationPreviewPath(path: string): boolean {
 	return OCCUPATION_PREVIEW_PATH.test(path);
@@ -34,12 +35,21 @@ export function createLambdaApp(originSecret: string | undefined): Hono {
 			return next();
 		});
 	}
+	// Past the origin check, x-azuki-viewer-ip is known to come from
+	// CloudFront. It goes to the app as a binding, which no client can set.
+	const forward = (c: Context): Response | Promise<Response> => {
+		const viewerIp = originSecret
+			? c.req.header("x-azuki-viewer-ip")?.trim()
+			: undefined;
+		return app.fetch(
+			c.req.raw,
+			viewerIp ? { ...c.env, [VERIFIED_VIEWER_IP]: viewerIp } : c.env,
+		);
+	};
 	lambdaApp.get("/results/*", (c) =>
-		isOccupationPreviewPath(c.req.path)
-			? app.fetch(c.req.raw, c.env)
-			: c.html(SPA_INDEX_HTML),
+		isOccupationPreviewPath(c.req.path) ? forward(c) : c.html(SPA_INDEX_HTML),
 	);
-	lambdaApp.all("*", (c) => app.fetch(c.req.raw, c.env));
+	lambdaApp.all("*", forward);
 	return lambdaApp;
 }
 

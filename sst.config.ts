@@ -57,6 +57,13 @@ export default $config({
 		// Model choice from the 2026-11-22 bake-off on the repo's eval personas:
 		// Sonnet 5.5 with low effort had the fewest no-go hits at ~9 ct/ranking.
 		const bedrockModel = "eu.anthropic.claude-sonnet-5-5";
+		// Anonyme Nutzungszahlen (backend/src/usageEvents.ts): ein Zähler je Tag
+		// und Ereignis, ohne Ablaufdatum
+		const usageEvents = new sst.aws.Dynamo("UsageEvents", {
+			fields: { day: "string", name: "string" },
+			primaryIndex: { hashKey: "day", rangeKey: "name" },
+		});
+
 		const bedrockFoundationModel = "anthropic.claude-sonnet-5-5";
 		const { accountId } = await aws.getCallerIdentity({});
 
@@ -68,7 +75,7 @@ export default $config({
 			// Ranking takes ~10–20 s; matches Vercel's maxDuration
 			timeout: "60 seconds",
 			url: true,
-			link: [llmBudget, rateLimit],
+			link: [llmBudget, rateLimit, usageEvents],
 			environment: {
 				NODE_ENV: "production",
 				LLM_PROVIDER: "bedrock",
@@ -76,8 +83,11 @@ export default $config({
 				BEDROCK_EFFORT: "low",
 				LLM_BUDGET_TABLE: llmBudget.name,
 				RATE_LIMIT_TABLE: rateLimit.name,
+				USAGE_EVENTS_TABLE: usageEvents.name,
 				// ~270 rankings or ~25–30 USD per day, like the former OpenRouter cap
 				LLM_DAILY_TOKEN_LIMIT: "10000000",
+				// Eval und Personas abgeschaltet (hängen an CityLABs Supabase)
+				INTERNAL_TOOLS: "off",
 				APP_PASSWORD: appPassword.value,
 				HUBSPOT_FORMS_SUBMIT_URL: hubspotFormsSubmitUrl.value,
 				ORIGIN_SECRET: originSecret.value,
@@ -112,8 +122,14 @@ export default $config({
 						Condition: {
 							StringEquals: {
 								"token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-								"token.actions.githubusercontent.com:sub":
+								// The org issues immutable subjects (owner and repo with
+								// their numeric ids), so a renamed or re-created repo of
+								// the same name can't assume the role. The plain form
+								// stays for the case that the org switches this off.
+								"token.actions.githubusercontent.com:sub": [
+									"repo:impactfork@130452523/azuki@1467283055:ref:refs/heads/main",
 									"repo:impactfork/azuki:ref:refs/heads/main",
+								],
 							},
 						},
 					},

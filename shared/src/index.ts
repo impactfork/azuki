@@ -186,3 +186,9 @@ export {
 	PREFERRED_JOB_SCORE_CAP,
 	PREFERRED_JOB_BOOST_BY_TIER,
 } from "./preferredJobs";
+
+export {
+	USAGE_EVENTS,
+	isUsageEventName,
+	type UsageEventName,
+} from "./usageEvents";

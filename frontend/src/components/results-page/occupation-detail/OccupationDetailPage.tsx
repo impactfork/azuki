@@ -38,6 +38,7 @@ import {
 import { WildcardPoolBadge } from "../WildcardPoolBadge";
 import { EmptyState } from "../EmptyState";
 import { isInWildcardPool } from "@azuki/shared";
+import { trackUsage } from "../../../analytics/trackUsage";
 
 export function OccupationDetailPage() {
 	const navigate = useNavigate();
@@ -166,6 +167,10 @@ export function OccupationDetailPage() {
 				detail.occupation,
 				detail.occupationDuration,
 			),
+		}).then((result) => {
+			if (result !== "cancelled") {
+				trackUsage("share_occupation");
+			}
 		});
 	}, [
 		occupationId,
@@ -195,6 +200,7 @@ export function OccupationDetailPage() {
 				occupationId: detail.occupation.id,
 				profile,
 			});
+			trackUsage("pdf_occupation");
 		} catch (err) {
 			console.error("Failed to export occupation detail PDF:", err);
 		}

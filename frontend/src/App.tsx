@@ -28,6 +28,19 @@ import { LandingPage } from "./components/landing-page/LandingPage";
 import { ImprintPage } from "./components/legal-pages/ImprintPage";
 import { PrivacyPage } from "./components/legal-pages/PrivacyPage";
 import { PreferredJobsStep } from "./components/competence-profile/steps/PreferredJobsStep";
+import { trackUsage } from "./analytics/trackUsage";
+import { viewEventForPath } from "./analytics/usageEvents";
+import { hasShareQueryParams } from "./routing/sessionGuard";
+
+const StatsPage = lazy(() =>
+	import("./components/stats/StatsPage").then((m) => ({
+		default: m.StatsPage,
+	})),
+);
+
+// Interne Seiten /eval und /personas; im AWS-Build abgeschaltet
+// (scripts/aws-build.mjs).
+const INTERNAL_TOOLS_ENABLED = import.meta.env.VITE_INTERNAL_TOOLS !== "off";
 
 const LoadingScreen = lazy(() =>
 	import("./components/loading-screen/LoadingScreen").then((mod) => ({
@@ -43,6 +56,21 @@ function App() {
 	}, [location.pathname, location.hash]);
 
 	useEffect(() => {
+		const event = viewEventForPath(location.pathname, location.search);
+		if (event) {
+			trackUsage(event);
+		}
+		// Nur der Seitenwechsel zählt, nicht jede Änderung der Suchparameter;
+		// `location.search` fehlt deshalb bewusst in den Abhängigkeiten.
+	}, [location.pathname]);
+
+	useEffect(() => {
+		if (hasShareQueryParams(new URLSearchParams(window.location.search))) {
+			trackUsage("shared_link_opened");
+		}
+	}, []);
+
+	useEffect(() => {
 		const store = useMatchResultsStore.getState();
 		if (!isVacanciesSectionPath(location.pathname)) {
 			store.clearSystemVacancyOccupationFilter();
@@ -54,6 +82,7 @@ function App() {
 			className={
 				location.pathname === ROUTE_PATHS.root ||
 				location.pathname === ROUTE_PATHS.eval ||
+				location.pathname === ROUTE_PATHS.stats ||
 				location.pathname.startsWith("/personas")
 					? "w-full min-h-[100dvh] bg-white relative"
 					: "max-w-[430px] mx-auto h-[100dvh] bg-sky-white relative overflow-hidden"
@@ -130,12 +159,24 @@ function App() {
 						path={ROUTE_PATHS.resultsVacancyDetail}
 						element={<VacanciesDetailPage />}
 					/>
-					<Route path={ROUTE_PATHS.eval} element={<EvalPage />} />
-					<Route path={ROUTE_PATHS.personas} element={<PersonasPage />} />
 					<Route
-						path={ROUTE_PATHS.personaDetail}
-						element={<PersonaDetailPage />}
+						path={ROUTE_PATHS.stats}
+						element={
+							<Suspense fallback={null}>
+								<StatsPage />
+							</Suspense>
+						}
 					/>
+					{INTERNAL_TOOLS_ENABLED && (
+						<>
+							<Route path={ROUTE_PATHS.eval} element={<EvalPage />} />
+							<Route path={ROUTE_PATHS.personas} element={<PersonasPage />} />
+							<Route
+								path={ROUTE_PATHS.personaDetail}
+								element={<PersonaDetailPage />}
+							/>
+						</>
+					)}
 					<Route
 						path={ROUTE_PATHS.profile}
 						element={

@@ -9,7 +9,12 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 execSync("npm run data:build-dazubi", { stdio: "inherit" });
 
 // 1. Frontend
-execSync("npm run build --workspace=frontend", { stdio: "inherit" });
+// Ohne die internen Seiten /eval und /personas (siehe INTERNAL_TOOLS in
+// sst.config.ts)
+execSync("npm run build --workspace=frontend", {
+	stdio: "inherit",
+	env: { ...process.env, VITE_INTERNAL_TOOLS: "off" },
+});
 
 // 2. SPA shell for the server-rendered occupation preview and the
 //    /results/* SPA routes (see backend/src/lambda.ts)

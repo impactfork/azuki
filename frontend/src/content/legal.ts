@@ -59,7 +59,7 @@ export const privacySections: LegalSection[] = [
 	{
 		title: "Kurz gesagt",
 		paragraphs: [
-			"Du brauchst für AzuKi kein Konto. AzuKi setzt keine Cookies und wertet dein Verhalten nicht aus. Deine Antworten speichern wir nicht auf unseren Servern. Nur wenn du das Kontaktformular abschickst, bekommt JOBLINGE deine Kontaktdaten.",
+			"Du brauchst für AzuKi kein Konto. AzuKi setzt keine Cookies und erstellt kein Profil von dir. Wir zählen nur anonym, wie oft einzelne Funktionen genutzt werden. Deine Antworten speichern wir nicht auf unseren Servern. Nur wenn du das Kontaktformular abschickst, bekommt JOBLINGE deine Kontaktdaten.",
 		],
 	},
 	{
@@ -119,6 +119,14 @@ export const privacySections: LegalSection[] = [
 		title: "Schutz vor Missbrauch",
 		paragraphs: [
 			"Damit niemand AzuKi überlastet, zählen wir, wie viele Anfragen in kurzer Zeit von einer IP-Adresse kommen. Die Adresse wird dafür nur wenige Minuten vorgehalten und dann gelöscht. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 Buchstabe f DSGVO).",
+		],
+	},
+	{
+		title: "Anonyme Nutzungszahlen",
+		paragraphs: [
+			"Wir möchten wissen, ob AzuKi genutzt wird und an welcher Stelle Menschen aussteigen. Dafür meldet die App unserem Server, dass eine Seite aufgerufen oder eine Funktion benutzt wurde, zum Beispiel „Fragebogen gestartet“ oder „PDF erstellt“. Der Server erhöht dann einen Zähler für diesen Tag.",
+			"Gespeichert werden nur der Tag, der Name des Ereignisses und die Anzahl. Wir speichern dazu keine IP-Adresse und keine Kennung, setzen kein Cookie und legen nichts in deinem Browser ab. Welche Ereignisse von derselben Person stammen, können wir nicht erkennen. Deine Antworten und Ergebnisse sind nicht Teil der Zählung.",
+			"Die Zahlen bleiben auf unseren Servern in Frankfurt und gehen an keinen Dritten. Wenn dein Browser „Do Not Track“ oder „Global Privacy Control“ sendet, wird nichts gezählt. Rechtsgrundlage ist unser berechtigtes Interesse, das Angebot zu verbessern und seine Wirkung nachzuweisen (Art. 6 Abs. 1 Buchstabe f DSGVO).",
 		],
 	},
 	{

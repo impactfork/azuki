@@ -40,6 +40,7 @@ import {
 } from "../ResultsPageHeader";
 import { useCollapsedTitleReveal } from "../../collapsing-header/useCollapsedTitleReveal";
 import { ContactCard } from "../../contact-card/ContactCard";
+import { trackUsage } from "../../../analytics/trackUsage";
 
 const DEFAULT_OCCUPATION_FILTERS: OccupationsFilterState = {
 	selectedOccupationIds: [],
@@ -266,6 +267,7 @@ export function VacanciesPage() {
 				text: content["vacancies.share.text"],
 				url,
 			});
+			trackUsage("share_vacancies");
 		} catch (err) {
 			if (err instanceof DOMException && err.name === "AbortError") {
 				return;

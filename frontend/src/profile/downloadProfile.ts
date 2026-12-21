@@ -1,6 +1,7 @@
 import { useAppStore } from "../store/useAppStore";
 import { useMatchResultsStore } from "../store/useMatchResultsStore";
 import { useProfileStore } from "../store/useProfileStore";
+import { trackUsage } from "../analytics/trackUsage";
 
 export async function downloadProfile(): Promise<void> {
 	const profile = useAppStore.getState().profile;
@@ -16,6 +17,7 @@ export async function downloadProfile(): Promise<void> {
 			profileName,
 			profileAvatarId,
 		});
+		trackUsage("pdf_profile");
 	} catch (err) {
 		console.error("Failed to export profile PDF:", err);
 	}

@@ -40,12 +40,15 @@ interface HubSpotSubmitBody {
 	skipValidation: true;
 }
 
+// Die Rückgabewerte müssen exakt den Optionen der HubSpot-Eigenschaft
+// `bevorzugter_kontaktweg` entsprechen (WhatsApp, E-Mail, Anruf,
+// Microsoft Teams, Telegram). Andere Werte verwirft HubSpot.
 export function contactTypeToKontaktweg(
 	contactType: ContactRequest["contactType"],
-): "Telefon" | "WhatsApp" | "E-Mail" {
+): "Anruf" | "WhatsApp" | "E-Mail" {
 	switch (contactType) {
 		case "call":
-			return "Telefon";
+			return "Anruf";
 		case "whatsapp":
 			return "WhatsApp";
 		case "mail":

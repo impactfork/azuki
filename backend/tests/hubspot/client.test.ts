@@ -37,7 +37,7 @@ describe("isoDateToDDMMYYYY", () => {
 
 describe("contactTypeToKontaktweg", () => {
 	it("maps call to Telefon", () => {
-		expect(contactTypeToKontaktweg("call")).toBe("Telefon");
+		expect(contactTypeToKontaktweg("call")).toBe("Anruf");
 	});
 
 	it("maps whatsapp to WhatsApp", () => {
@@ -64,7 +64,7 @@ describe("buildHubSpotFields", () => {
 			{
 				objectTypeId: "0-1",
 				name: "bevorzugter_kontaktweg",
-				value: "Telefon",
+				value: "Anruf",
 			},
 			{
 				objectTypeId: "0-1",

@@ -1,0 +1,28 @@
+# Dependency updates for this fork. Security updates come on their own as soon
+# as GitHub knows of a vulnerability (repository setting); this file adds a
+# monthly round of regular updates.
+version: 2
+updates:
+  # One lockfile for all npm workspaces (frontend, backend, shared)
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      # Minor and patch updates in one pull request; major updates stay
+      # separate because they need a closer look.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Actions are pinned to commits; Dependabot moves the pins.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"

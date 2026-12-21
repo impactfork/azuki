@@ -25329,7 +25329,14 @@
     "salaryEntryKnown": true,
     "digitalizationSignal": true,
     "workLocations": "Fachkräfte für Möbel-, Küchen- und Umzugsservice arbeiten meist in Lagerräumen in Werkstätten in Transportfahrzeugen bei Kunden/Kundinnen Sie arbeiten ggf. auch in Büroräumen",
-    "competenciesText": "Kernkompetenzen: Beladen, Entladen Bohren Kundenberatung, -betreuung Möbelauslieferung Montage (Möbel, Küchen) Neueinbau Sägen Transport Umzüge Weitere Kompetenzen: Arbeitsvorbereitung Elektroinstallation Exoskelette Hobeln (Holz) Justieren Kleben Qualitätsprüfung, Qualitätssicherung Reklamationsbearbeitung Speditions-, Lieferverkehr Tourenplanung Wartung, Reparatur, Instandhaltung Weitere Fertigkeiten und Kenntnisse: Kompetenzgruppe \" Möbel \""
+    "competenciesText": "Kernkompetenzen: Beladen, Entladen Bohren Kundenberatung, -betreuung Möbelauslieferung Montage (Möbel, Küchen) Neueinbau Sägen Transport Umzüge Weitere Kompetenzen: Arbeitsvorbereitung Elektroinstallation Exoskelette Hobeln (Holz) Justieren Kleben Qualitätsprüfung, Qualitätssicherung Reklamationsbearbeitung Speditions-, Lieferverkehr Tourenplanung Wartung, Reparatur, Instandhaltung Weitere Fertigkeiten und Kenntnisse: Kompetenzgruppe \" Möbel \"",
+    "shortDescription": "Möbel und Küchen liefern, aufbauen und anschließen und Kunden beim Umzug helfen.",
+    "taskBullets": [
+      "Möbel und Küchen zu Kunden fahren und ausladen",
+      "Schränke und Küchen in der Wohnung aufbauen",
+      "Herd, Spüle und Spülmaschine anschließen",
+      "Kisten packen und Umzugsgut sicher verladen"
+    ]
   },
   {
     "id": 14463,
@@ -64020,7 +64027,14 @@
     "salaryEntryKnown": true,
     "digitalizationSignal": true,
     "workLocations": "Pflegefachassistenten und -assistentinnen bzw. Pflegefachassistenzpersonen arbeiten meist in Patientenzimmern in Untersuchungs- und Behandlungsräumen in Büroräumen und Stationszimmern in Gemeinschaftsräumen von Heimen und Wohngemeinschaften Sie arbeiten ggf. auch in Privatwohnungen pflegebedürftiger Personen",
-    "competenciesText": "Kernkompetenzen: Ambulante/mobile Pflege Behandlungspflege Grundpflege Krankenpflege Monitoring von Vitalparametern Patientenbetreuung Pflegehilfe (Alten-, Kranken-, Behindertenpflege) Weitere Kompetenzen: Allgemeinmedizin (Pflege, Assistenz) Altenarbeit, Seniorenarbeit Altenpflege Ambulante Wohnbetreuung Blutdruckmessung Desinfektion Exoskelette Geriatrie, Gerontologie (Pflege, Assistenz) Gesundheitsvorsorge (Prävention) Hygiene Innere Medizin (Pflege, Assistenz) Intensivmedizin (Pflege, Assistenz) Kinderheilkunde (Pflege, Assistenz) Krankenhaus-, Praxishygiene Pflegedokumentation Qualifizierung medizinische Behandlungspflege nach &sect; 132a SGB V Rehabilitation Rettungsmaßnahmen, Erste Hilfe Sterbebegleitung Therapie- und Pflegeroboter Weitere Fertigkeiten und Kenntnisse: Kompetenzgruppe \" Personengruppen \""
+    "competenciesText": "Kernkompetenzen: Ambulante/mobile Pflege Behandlungspflege Grundpflege Krankenpflege Monitoring von Vitalparametern Patientenbetreuung Pflegehilfe (Alten-, Kranken-, Behindertenpflege) Weitere Kompetenzen: Allgemeinmedizin (Pflege, Assistenz) Altenarbeit, Seniorenarbeit Altenpflege Ambulante Wohnbetreuung Blutdruckmessung Desinfektion Exoskelette Geriatrie, Gerontologie (Pflege, Assistenz) Gesundheitsvorsorge (Prävention) Hygiene Innere Medizin (Pflege, Assistenz) Intensivmedizin (Pflege, Assistenz) Kinderheilkunde (Pflege, Assistenz) Krankenhaus-, Praxishygiene Pflegedokumentation Qualifizierung medizinische Behandlungspflege nach &sect; 132a SGB V Rehabilitation Rettungsmaßnahmen, Erste Hilfe Sterbebegleitung Therapie- und Pflegeroboter Weitere Fertigkeiten und Kenntnisse: Kompetenzgruppe \" Personengruppen \"",
+    "shortDescription": "Kranken und alten Menschen beim Waschen, Anziehen und Essen helfen und Puls messen.",
+    "taskBullets": [
+      "Beim Waschen, Anziehen und Essen helfen",
+      "Puls, Temperatur und Blutzucker messen",
+      "Betten machen und Menschen sicher umlagern",
+      "Mit den Patienten sprechen und für sie da sein"
+    ]
   },
   {
     "id": 132173,
@@ -75914,7 +75928,14 @@
     "salaryEntryKnown": true,
     "digitalizationSignal": true,
     "workLocations": "Technische Modellbauer und Modellbauerinnen arbeiten meist in Werkstätten und Werkhallen Sie arbeiten ggf. auch in Büroräumen",
-    "competenciesText": "Kernkompetenzen: 3-D-Druck Ansichts-, Schau-, Werbemodelle Arbeit nach Zeichnung Architekturmodellbau Formenbau Kunststoffmodellbau Metallmodellbau Modelle, Musterstücke anfertigen Modellgießen Modellieren Oberflächen behandeln, veredeln Vorrichtungsbau Weitere Kompetenzen: Arbeitsvorbereitung CAD (Computer Aided Design)-Systeme anwenden CNC-Kenntnisse, CNC-Programmieren Drehen Einzel- und Kleinserienfertigung Fertigungs-, Auftragssteuerung Fertigungstechnik Fräsen Gießereitechnik Karosseriebau Löten Maschineneinrichtung, Anlageneinrichtung Modell-, Formentischlerei Qualitätsprüfung, Qualitätssicherung Schwindmaß berechnen Werkstoffkunde, Werkstoffphysik Zerspanungstechnik"
+    "competenciesText": "Kernkompetenzen: 3-D-Druck Ansichts-, Schau-, Werbemodelle Arbeit nach Zeichnung Architekturmodellbau Formenbau Kunststoffmodellbau Metallmodellbau Modelle, Musterstücke anfertigen Modellgießen Modellieren Oberflächen behandeln, veredeln Vorrichtungsbau Weitere Kompetenzen: Arbeitsvorbereitung CAD (Computer Aided Design)-Systeme anwenden CNC-Kenntnisse, CNC-Programmieren Drehen Einzel- und Kleinserienfertigung Fertigungs-, Auftragssteuerung Fertigungstechnik Fräsen Gießereitechnik Karosseriebau Löten Maschineneinrichtung, Anlageneinrichtung Modell-, Formentischlerei Qualitätsprüfung, Qualitätssicherung Schwindmaß berechnen Werkstoffkunde, Werkstoffphysik Zerspanungstechnik",
+    "shortDescription": "Modelle und Formen aus Holz, Kunststoff und Metall planen, bauen und am Computer entwerfen.",
+    "taskBullets": [
+      "Modelle aus Holz, Kunststoff und Metall bauen",
+      "Am Computer 3D-Zeichnungen von Modellen erstellen",
+      "Teile fräsen, schleifen und zusammenbauen",
+      "Maße prüfen und fertige Formen kontrollieren"
+    ]
   },
   {
     "id": 76568,

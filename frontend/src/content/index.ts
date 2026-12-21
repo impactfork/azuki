@@ -552,7 +552,7 @@ export const content = {
 	"results.contactCard.bottomSheet.ariaLabel": "Kontaktformular Beratung",
 	"results.contactCard.bottomSheet.title": "Wir melden uns bei dir.",
 	"results.contactCard.bottomSheet.description":
-		"Sag uns, wie wir dich erreichen. In 2 Tagen meldet sich jemand von PLAN A bei dir.",
+		"Sag uns, wie wir dich erreichen. Jemand von PLAN A meldet sich innerhalb von 2 Tagen persönlich bei dir.",
 	"results.contactCard.bottomSheet.firstname.label": "Vorname",
 	"results.contactCard.bottomSheet.firstname.placeholder": "Angelina",
 	"results.contactCard.bottomSheet.postalcode.label": "Postleitzahl",

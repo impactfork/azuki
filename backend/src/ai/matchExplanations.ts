@@ -372,7 +372,10 @@ export async function generateMatchExplanations(
 	const content = response.content;
 	const pills = parseMatchExplanationContent(content);
 	if (!pills) {
-		console.error("Failed to parse match explanations:", content);
+		console.error(
+			"Failed to parse match explanations:",
+			String(content).slice(0, 200),
+		);
 		throw new MatchExplanationsError("Failed to parse match explanations");
 	}
 

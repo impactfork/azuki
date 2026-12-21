@@ -123,7 +123,12 @@ export function injectPageMetaIntoSpaHtml(
 		.replace(/<meta\s+name="description"[^>]*>\s*/gi, "")
 		.replace(/<meta\s+property="og:[^"]+"[^>]*>\s*/gi, "")
 		.replace(/<meta\s+name="twitter:[^"]+"[^>]*>\s*/gi, "");
-	return withoutSocialMeta.replace("</head>", `\t\t${metaTags}\n\t</head>`);
+	// Als Funktion, damit „$&“ und ähnliche Muster aus der Anfrage-URL im
+	// Ersetzungstext nicht ausgewertet werden.
+	return withoutSocialMeta.replace(
+		"</head>",
+		() => `\t\t${metaTags}\n\t</head>`,
+	);
 }
 
 export function renderOccupationPreviewPage(

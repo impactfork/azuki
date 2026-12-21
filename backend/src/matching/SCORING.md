@@ -17,7 +17,7 @@ Katalog (538 Berufe)
 - **Regionalfilter**: Berufe mit weniger als 5 neuen Ausbildungsverträgen bzw. Schüler:innen pro Jahr in Berlin + Brandenburg fallen raus (~191 Berufe). Berufe **ohne** Verfügbarkeitsdaten (27) bleiben drin — fehlende Daten sind kein Beleg für „gibt's nicht".
 - **Pre-Filter**: jeder Kandidat bekommt einen Punktwert aus 10 Dimensionen (siehe unten), die besten 60 gehen weiter (`PREFILTER_TOP_K`).
 - **Wunschberufe**: aufgelöste Wunschberufe, die der Score nicht in die Top 60 gehoben hat, verdrängen die schwächsten Einträge der Shortlist — höchstens 5 (`MAX_PREFERRED_SHORTLIST_INJECTIONS`, siehe „Wunschberufe").
-- **LLM**: bewertet die 60 neu, gewichtet vor allem die Freitexte, und wählt 5–20 Berufe mit individueller Begründung aus. Ohne `OPENROUTER_API_KEY` oder bei einem Fehler werden die Top 20 des Pre-Filters mit Standard-Begründung zurückgegeben.
+- **LLM**: bewertet die 60 neu, gewichtet vor allem die Freitexte, und wählt 5–20 Berufe mit individueller Begründung aus. Ohne konfiguriertes LLM (OpenRouter oder Bedrock) oder bei einem Fehler werden die Top 20 des Pre-Filters mit Standard-Begründung zurückgegeben.
 
 Das LLM entscheidet, **welche** Berufe in den Ergebnissen landen, wie sie begründet werden und **in welcher Reihenfolge**. Die Reihenfolge wird danach nicht mehr angefasst — auch Wunschberufe stehen dort, wo das LLM sie einsortiert hat.
 

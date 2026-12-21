@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { UpdateItemCommand } from "@aws-sdk/client-dynamodb";
 import type { Context } from "hono";
 import { getDynamoClient } from "./dynamoClient.js";
@@ -57,6 +58,19 @@ interface SharedRateLimiterOptions {
  * TTL). Without the table (Vercel, local) only the in-memory limiter applies.
  * DynamoDB errors fail open (logged).
  */
+/**
+ * Unter welchem Namen ein Client in DynamoDB steht. Mit ORIGIN_SECRET (AWS)
+ * ein HMAC der Adresse: In der Tabelle liegt dann keine IP-Adresse, und ohne
+ * das Secret lässt sich aus dem Eintrag keine zurückrechnen.
+ */
+export function storedClientKey(key: string): string {
+	const secret = process.env.ORIGIN_SECRET;
+	if (!secret) {
+		return key;
+	}
+	return createHmac("sha256", secret).update(key).digest("hex").slice(0, 32);
+}
+
 export function createSharedRateLimiter({
 	name,
 	windowMs,
@@ -78,7 +92,7 @@ export function createSharedRateLimiter({
 			const result = await getDynamoClient().send(
 				new UpdateItemCommand({
 					TableName: table,
-					Key: { id: { S: `${name}#${key}#${windowStart}` } },
+					Key: { id: { S: `${name}#${storedClientKey(key)}#${windowStart}` } },
 					UpdateExpression:
 						"ADD hits :one SET expiresAt = if_not_exists(expiresAt, :expiresAt)",
 					ExpressionAttributeValues: {

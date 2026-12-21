@@ -1135,7 +1135,10 @@ export async function aiRank(
 
 	const rankings = extractRankings(content);
 	if (rankings === null) {
-		console.error("Failed to parse AI response:", content);
+		console.error(
+			"Failed to parse AI response:",
+			String(content).slice(0, 200),
+		);
 		// Dump raw bytes (gated by env flag) so we can inspect what the
 		// model actually sent — terminal rendering hides control chars and
 		// makes the failure mode hard to diagnose otherwise.

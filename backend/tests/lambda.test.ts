@@ -70,8 +70,8 @@ describe("viewer ip for rate limiting", () => {
 			"x-azuki-viewer-ip": "203.0.113.7",
 			"x-forwarded-for": `10.0.${Math.floor(attempt / 250)}.${attempt % 250}`,
 		}));
-		expect(statuses.slice(0, 200)).not.toContain(429);
-		expect(statuses[200]).toBe(429);
+		expect(statuses.slice(0, 30)).not.toContain(429);
+		expect(statuses[30]).toBe(429);
 	});
 
 	test("ignores the viewer ip header without an origin check", async () => {

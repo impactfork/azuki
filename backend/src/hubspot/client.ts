@@ -124,12 +124,27 @@ export function buildHubSpotSubmitBody(
 	};
 }
 
+/** Fehler ohne den Antworttext von HubSpot, der Eingaben enthalten kann. */
+export class HubSpotSubmitError extends Error {
+	constructor(readonly status: number | null) {
+		super(
+			status === null
+				? "HubSpot submit is not configured"
+				: `HubSpot submit failed: ${status}`,
+		);
+	}
+}
+
 export async function submitContactToHubSpot(
 	request: ContactRequest,
 ): Promise<void> {
 	const body = buildHubSpotSubmitBody(request, String(Date.now()));
 
-	if (process.env.HUBSPOT_MOCK_SUBMIT === "true") {
+	// Der Mock schreibt die ganze Anfrage ins Log: nie in Produktion.
+	if (
+		process.env.HUBSPOT_MOCK_SUBMIT === "true" &&
+		process.env.NODE_ENV !== "production"
+	) {
 		console.warn(
 			"[hubspot] HUBSPOT_MOCK_SUBMIT=true — skipping real submission:",
 			body,
@@ -139,7 +154,7 @@ export async function submitContactToHubSpot(
 
 	const submitUrl = process.env.HUBSPOT_FORMS_SUBMIT_URL;
 	if (!submitUrl) {
-		throw new Error("HUBSPOT_FORMS_SUBMIT_URL must be set");
+		throw new HubSpotSubmitError(null);
 	}
 
 	const res = await fetch(submitUrl, {
@@ -150,7 +165,6 @@ export async function submitContactToHubSpot(
 	});
 
 	if (!res.ok) {
-		const text = await res.text().catch(() => "");
-		throw new Error(`HubSpot submit failed: ${res.status} ${text}`.trim());
+		throw new HubSpotSubmitError(res.status);
 	}
 }

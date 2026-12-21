@@ -15,12 +15,40 @@ const NoGoAnswerSchema = z.enum(["rejected", "accepted"]);
 
 const WorkPreferenceChoiceSchema = z.enum(["a", "b"]);
 
+// Obergrenzen für alles, was aus dem Browser kommt und in den LLM-Prompt
+// geht. Zu lange Eingaben werden gekürzt statt abgelehnt, damit ein
+// ausführlicher Freitext nie zu einem Fehler führt; ohne Grenzen könnte ein
+// einzelner Client mit übergroßen Profilen das Tagesbudget aufbrauchen
+// (ai/dailyBudget.ts).
+export const PROFILE_TEXT_MAX = 300;
+export const PROFILE_LONG_TEXT_MAX = 1000;
+export const PROFILE_LIST_MAX = 50;
+export const PROFILE_RECORD_MAX = 200;
+
+const text = (max: number = PROFILE_TEXT_MAX) =>
+	z.string().transform((value) => value.slice(0, max));
+
+const list = <T extends z.ZodType>(item: T) =>
+	z.array(item).transform((items) => items.slice(0, PROFILE_LIST_MAX));
+
+const textList = () => list(text());
+
+const record = <T extends z.ZodType>(value: T) =>
+	z.record(z.string(), value).transform(
+		(entries) =>
+			Object.fromEntries(
+				Object.entries(entries)
+					.slice(0, PROFILE_RECORD_MAX)
+					.map(([key, entry]) => [key.slice(0, PROFILE_TEXT_MAX), entry]),
+			) as Record<string, z.output<T>>,
+	);
+
 const PracticalExperienceEntrySchema = z
 	.object({
-		id: z.string(),
-		description: z.string(),
-		selectedExperienceId: z.string().nullable(),
-		selectedExperienceLabel: z.string().nullable(),
+		id: text(),
+		description: text(PROFILE_LONG_TEXT_MAX),
+		selectedExperienceId: text().nullable(),
+		selectedExperienceLabel: text().nullable(),
 		rating: z.number(),
 	})
 	.strip();
@@ -64,21 +92,21 @@ function normalizeLegacyProfile(input: unknown): unknown {
 const UserProfileObjectSchema = z.object({
 	inSchool: z.boolean().nullable(),
 	educationLevel: EducationLevelSchema.nullable(),
-	favoriteSubjects: z.array(z.string()),
-	customSubjects: z.array(z.string()).default([]),
-	interests: z.array(z.string()),
-	preferredJobs: z.array(z.string()).default([]),
-	customInterests: z.array(z.string()),
-	workExpectations: z.array(z.string()),
-	customWorkExpectations: z.array(z.string()).default([]),
-	strengths: z.record(z.string(), z.number()),
-	customStrengths: z.array(z.string()).default([]),
-	selectedCustomStrengths: z.array(z.string()).default([]),
-	practicalExperiences: z.array(PracticalExperienceEntrySchema).default([]),
-	selectedPracticalExperienceIds: z.array(z.string()).default([]),
-	workPreferences: z.record(z.string(), WorkPreferenceChoiceSchema.nullable()),
-	noGos: z.record(z.string(), NoGoAnswerSchema.nullable()),
-	customNoGos: z.array(z.string()).default([]),
+	favoriteSubjects: textList(),
+	customSubjects: textList().default([]),
+	interests: textList(),
+	preferredJobs: textList().default([]),
+	customInterests: textList(),
+	workExpectations: textList(),
+	customWorkExpectations: textList().default([]),
+	strengths: record(z.number()),
+	customStrengths: textList().default([]),
+	selectedCustomStrengths: textList().default([]),
+	practicalExperiences: list(PracticalExperienceEntrySchema).default([]),
+	selectedPracticalExperienceIds: textList().default([]),
+	workPreferences: record(WorkPreferenceChoiceSchema.nullable()),
+	noGos: record(NoGoAnswerSchema.nullable()),
+	customNoGos: textList().default([]),
 });
 
 export const UserProfileSchema = z.preprocess(

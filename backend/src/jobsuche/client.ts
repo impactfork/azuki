@@ -5,6 +5,12 @@ import type {
 	VacancyAddress,
 } from "@azuki/shared";
 
+// Suchbegriffe können Freitext von Nutzern sein: gekürzt und als JSON-Text
+// ins Log, damit weder lange Eingaben noch Zeilenumbrüche dort landen.
+function logLabel(value: string): string {
+	return JSON.stringify(value.slice(0, 60));
+}
+
 const JOBSUCHE_BASE =
 	"https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs";
 const JOBDETAILS_BASE =
@@ -236,7 +242,9 @@ export async function searchVacancies(
 		});
 
 		if (!res.ok) {
-			console.error(`Jobsuche API error for "${occupation}": ${res.status}`);
+			console.error(
+				`Jobsuche API error for ${logLabel(occupation)}: ${res.status}`,
+			);
 			return emptyResult(occupation, postcode, distance);
 		}
 
@@ -257,7 +265,7 @@ export async function searchVacancies(
 		} else {
 			reason = String(err);
 		}
-		console.error(`Jobsuche API error for "${occupation}": ${reason}`);
+		console.error(`Jobsuche API error for ${logLabel(occupation)}: ${reason}`);
 		return emptyResult(occupation, postcode, distance);
 	}
 }

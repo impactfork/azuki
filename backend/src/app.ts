@@ -1,9 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { UserProfileSchema } from "./schemas/userProfile.js";
 import { ContactRequestSchema } from "./schemas/contact.js";
-import { submitContactToHubSpot } from "./hubspot/client.js";
+import {
+	HubSpotSubmitError,
+	submitContactToHubSpot,
+} from "./hubspot/client.js";
 import {
 	type Occupation,
 	type MatchResult,
@@ -62,7 +66,9 @@ import { renderOccupationPreviewPage } from "./occupationPreviewPage.js";
 const occupations: Occupation[] = occupationsData as Occupation[];
 
 const CONTACT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-const CONTACT_RATE_LIMIT_MAX = 200;
+// Eine Klasse hinter einer Adresse bleibt darunter; als Spam-Weg ins CRM
+// taugt das Formular damit nicht mehr.
+const CONTACT_RATE_LIMIT_MAX = 30;
 const isContactRequestAllowed = createSharedRateLimiter({
 	name: "contact",
 	windowMs: CONTACT_RATE_LIMIT_WINDOW_MS,
@@ -89,6 +95,30 @@ const usageEventLimiter = createRateLimiter({
 	max: USAGE_EVENT_RATE_LIMIT_MAX,
 });
 const isUsageEventAllowed = (ip: string) => usageEventLimiter(rateLimitKey(ip));
+
+// Stellensuche und Bild-Proxy rufen die Bundesagentur auf, eine Suche bis zu
+// rund 30-mal. Ohne Grenze könnte ein einzelner Client dort eine Sperre
+// unserer Adressen auslösen.
+const VACANCIES_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const isVacanciesRequestAllowed = createSharedRateLimiter({
+	name: "vacancies",
+	windowMs: VACANCIES_RATE_LIMIT_WINDOW_MS,
+	max: 150,
+});
+const isVacancyDetailRequestAllowed = createSharedRateLimiter({
+	name: "vacancy-detail",
+	windowMs: VACANCIES_RATE_LIMIT_WINDOW_MS,
+	max: 600,
+});
+const isImageProxyRequestAllowed = createSharedRateLimiter({
+	name: "image-proxy",
+	windowMs: VACANCIES_RATE_LIMIT_WINDOW_MS,
+	max: 3000,
+});
+
+// Größte erlaubte Anfrage. Die App schickt wenige Kilobyte; die Grenze hält
+// übergroße Eingaben fern, bevor sie geparst werden.
+const MAX_REQUEST_BODY_BYTES = 256 * 1024;
 
 // LLM routes, per client. Without these a single client could use up the
 // daily token budget (ai/dailyBudget.ts) for everyone. Sized so a group
@@ -153,6 +183,14 @@ app.use(
 	}),
 );
 
+app.use(
+	"/api/*",
+	bodyLimit({
+		maxSize: MAX_REQUEST_BODY_BYTES,
+		onError: (c) => c.json({ error: "Request too large" }, 413),
+	}),
+);
+
 // Eval und Personas sind interne Werkzeuge aus der Entwicklung. Wo sie nicht
 // gebraucht werden (AWS-Betrieb, INTERNAL_TOOLS=off), existieren ihre Routen
 // nicht; das Passwort schützt dann nur noch die Nutzungszahlen.
@@ -176,7 +214,18 @@ app.get("/api/health", (c) =>
 const IMAGE_PROXY_HOST = "rest.arbeitsagentur.de";
 const IMAGE_PROXY_PATH_PREFIX = "/infosysbub/berufepool-rest/";
 
+const IMAGE_PROXY_CONTENT_TYPES = new Set([
+	"image/jpeg",
+	"image/png",
+	"image/webp",
+	"image/avif",
+	"image/gif",
+]);
+
 app.get("/api/image-proxy", async (c) => {
+	if (!(await isWithinRateLimit(c, isImageProxyRequestAllowed))) {
+		return c.json({ error: "Too many requests" }, 429);
+	}
 	const rawUrl = c.req.query("url");
 	if (!rawUrl) {
 		return c.json({ error: "Missing url" }, 400);
@@ -206,13 +255,23 @@ app.get("/api/image-proxy", async (c) => {
 		if (!upstream.ok) {
 			return c.json({ error: "Upstream fetch failed" }, 502);
 		}
-		const contentType = upstream.headers.get("content-type") || "image/jpeg";
+		// Nur Bilder durchreichen: Die Antwort läuft unter unserer eigenen
+		// Adresse, HTML oder SVG von dort könnte hier Skripte ausführen.
+		const contentType = (upstream.headers.get("content-type") || "image/jpeg")
+			.split(";")[0]
+			.trim()
+			.toLowerCase();
+		if (!IMAGE_PROXY_CONTENT_TYPES.has(contentType)) {
+			return c.json({ error: "Upstream fetch failed" }, 502);
+		}
 		const body = await upstream.arrayBuffer();
 		return new Response(body, {
 			status: 200,
 			headers: {
 				"Content-Type": contentType,
 				"Cache-Control": "public, max-age=86400",
+				"X-Content-Type-Options": "nosniff",
+				"Content-Security-Policy": "sandbox",
 			},
 		});
 	} catch {
@@ -220,14 +279,12 @@ app.get("/api/image-proxy", async (c) => {
 	}
 });
 
-// isAuthorized only guards the internal /api/eval* and /api/personas* admin
-// routes. The public matching flow is intentionally unauthenticated: AI-cost
-// routes (/api/match and friends) are bounded by an OpenRouter-side spend
-// cap set outside this repo, not by app code. /api/contact (writes to
-// HubSpot) and /api/reverse-geocode (proxies OpenStreetMap Nominatim, which
-// bans abusive callers) aren't covered by that cap, so they get their own
-// per-IP rate limits below — best-effort only, since in-memory state doesn't
-// survive across serverless instances.
+// isAuthorized guards /api/stats and the internal /api/eval* and
+// /api/personas* routes. The public matching flow is intentionally
+// unauthenticated: its cost is bounded by the daily token budget
+// (ai/dailyBudget.ts, or a provider-side spend cap on OpenRouter), per-client
+// rate limits (shared across instances via DynamoDB on AWS, in memory
+// elsewhere) and the input limits in schemas/.
 function isAuthorized(c: Context): boolean {
 	if (!APP_PASSWORD) {
 		// Reachable only in non-production (prod startup throws above).
@@ -436,6 +493,9 @@ app.post("/api/match", async (c) => {
 });
 
 app.post("/api/vacancies", async (c) => {
+	if (!(await isWithinRateLimit(c, isVacanciesRequestAllowed))) {
+		return c.json({ error: "Too many requests" }, 429);
+	}
 	let body: unknown;
 	try {
 		body = await c.req.json();
@@ -523,6 +583,9 @@ app.get("/api/shared-match", (c) => {
 });
 
 app.get("/api/shared-vacancies", async (c) => {
+	if (!(await isWithinRateLimit(c, isVacanciesRequestAllowed))) {
+		return c.json({ error: "Too many requests" }, 429);
+	}
 	const occupationsParam = c.req.query("o") ?? "";
 	const entries = parseSharedOccupationsParam(occupationsParam);
 	if (entries.length === 0) {
@@ -564,6 +627,9 @@ app.get("/api/shared-vacancies", async (c) => {
 const REFERENZNUMMER_PATTERN = /^[A-Za-z0-9-]+$/;
 
 app.get("/api/vacancies/:refnr", async (c) => {
+	if (!(await isWithinRateLimit(c, isVacancyDetailRequestAllowed))) {
+		return c.json({ error: "Too many requests" }, 429);
+	}
 	const refnr = c.req.param("refnr");
 	if (!REFERENZNUMMER_PATTERN.test(refnr)) {
 		return c.json({ error: "Invalid referenznummer" }, 400);
@@ -624,9 +690,11 @@ app.post("/api/contact", async (c) => {
 	try {
 		await submitContactToHubSpot(parsed.data);
 	} catch (err) {
-		const msg = err instanceof Error ? err.message : String(err);
-		console.error("HubSpot contact submission error:", msg);
-		return c.json({ error: msg }, 502);
+		// Der Fehlertext von HubSpot kann Eingaben wiedergeben: weder an den
+		// Client noch ins Log.
+		const status = err instanceof HubSpotSubmitError ? err.status : "none";
+		console.error(`HubSpot contact submission failed (status ${status})`);
+		return c.json({ error: "Contact request failed" }, 502);
 	}
 
 	return c.json({ ok: true });

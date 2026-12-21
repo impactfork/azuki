@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { handle } from "hono/aws-lambda";
 import app from "./app.js";
@@ -25,11 +26,19 @@ export function isOccupationPreviewPath(path: string): boolean {
 	return OCCUPATION_PREVIEW_PATH.test(path);
 }
 
+function isSameSecret(provided: string | undefined, expected: string): boolean {
+	if (provided === undefined) {
+		return false;
+	}
+	const digest = (value: string) => createHash("sha256").update(value).digest();
+	return timingSafeEqual(digest(provided), digest(expected));
+}
+
 export function createLambdaApp(originSecret: string | undefined): Hono {
 	const lambdaApp = new Hono();
 	if (originSecret) {
 		lambdaApp.use("*", async (c, next) => {
-			if (c.req.header("x-azuki-origin") !== originSecret) {
+			if (!isSameSecret(c.req.header("x-azuki-origin"), originSecret)) {
 				return c.text("Forbidden", 403);
 			}
 			return next();
@@ -51,6 +60,14 @@ export function createLambdaApp(originSecret: string | undefined): Hono {
 	);
 	lambdaApp.all("*", forward);
 	return lambdaApp;
+}
+
+// Ohne Secret entfiele die Prüfung still, und Rate-Limits und Passwort-Sperre
+// ließen sich an der Function URL mit gefälschten Headern umgehen.
+if (process.env.NODE_ENV === "production" && !process.env.ORIGIN_SECRET) {
+	throw new Error(
+		"ORIGIN_SECRET must be set in production. Refusing to start without the CloudFront origin check.",
+	);
 }
 
 export const handler = handle(createLambdaApp(process.env.ORIGIN_SECRET));

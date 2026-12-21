@@ -202,7 +202,7 @@ describe("submitContactToHubSpot", () => {
 		vi.stubGlobal("fetch", fetchMock);
 
 		await expect(submitContactToHubSpot(callRequest)).rejects.toThrow(
-			"HUBSPOT_FORMS_SUBMIT_URL must be set",
+			"HubSpot submit is not configured",
 		);
 		expect(fetchMock).not.toHaveBeenCalled();
 	});

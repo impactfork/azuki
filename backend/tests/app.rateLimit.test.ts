@@ -50,17 +50,17 @@ describe("/api/contact rate limiting", () => {
 	it("returns 429 once the per-IP limit is exceeded", async () => {
 		const app = await loadApp();
 		const statuses: number[] = [];
-		for (let i = 0; i < 201; i++) {
+		for (let i = 0; i < 31; i++) {
 			const res = await postContact(app, "1.2.3.4");
 			statuses.push(res.status);
 		}
-		expect(statuses.slice(0, 200)).not.toContain(429);
-		expect(statuses[200]).toBe(429);
+		expect(statuses.slice(0, 30)).not.toContain(429);
+		expect(statuses[30]).toBe(429);
 	});
 
 	it("tracks different IPs independently", async () => {
 		const app = await loadApp();
-		for (let i = 0; i < 200; i++) {
+		for (let i = 0; i < 30; i++) {
 			await postContact(app, "1.2.3.4");
 		}
 		const blocked = await postContact(app, "1.2.3.4");

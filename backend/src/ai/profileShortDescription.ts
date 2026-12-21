@@ -181,7 +181,10 @@ export async function generateProfileShortDescription(
 	const content = response.content;
 	const normalized = normalizeProfileShortDescription(content);
 	if (!normalized) {
-		console.error("Failed to parse profile short description:", content);
+		console.error(
+			"Failed to parse profile short description:",
+			String(content).slice(0, 200),
+		);
 		throw new ProfileShortDescriptionError(
 			"Failed to parse profile short description",
 		);

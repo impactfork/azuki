@@ -10,7 +10,9 @@
 
 Azuki is an AI-powered app that helps young people in Berlin find a suitable apprenticeship. After answering a few questions about their education, interests, strengths, previous work experience and expectations of their future jobs, a profile is created. Based on this profile, AzuKi suggests suitable apprenticeships and shows available vacancies nearby.
 
-Azuki was built by [CityLAB Berlin](https://citylab-berlin.org/), a project of [Technologiestiftung Berlin](https://www.technologiestiftung-berlin.de/) in collaboration with [JOBLINGE](https://joblinge.de) Berlin. The project was funded by the [Civic Innovation Platform](https://www.civic-innovation.de) of the [Federal Ministry of Labour and Social Affairs](https://www.bmas.de/EN/Home/home.html). 
+Azuki was built by [CityLAB Berlin](https://citylab-berlin.org/), a project of [Technologiestiftung Berlin](https://www.technologiestiftung-berlin.de/) in collaboration with [JOBLINGE](https://joblinge.de) Berlin. The project was funded by the [Civic Innovation Platform](https://www.civic-innovation.de) of the [Federal Ministry of Labour and Social Affairs](https://www.bmas.de/EN/Home/home.html).
+
+**About this repository.** This is the fork that runs the public AzuKi instance. It is operated by JOBLINGE gAG Berlin (the party responsible for the service, see `/impressum` and `/datenschutz` in the app); fairtrainer and impactfork run it on their behalf on AWS. The original project lives at [technologiestiftung/azuki](https://github.com/technologiestiftung/azuki) and is tracked as `upstream`.
 
 ## How does it work?
 
@@ -57,21 +59,56 @@ AzuKi is a single monorepo with three [npm workspaces](https://docs.npmjs.com/cl
 - **`shared/`** — TypeScript types and constants shared by frontend and backend,
   imported as `@azuki/shared`.
 
-The catalogue (~528 apprenticeships) lives in `backend/src/data/`.
+The catalogue (about 530 apprenticeships) lives in `backend/src/data/`.
 
 ### Matching pipeline
 
 ```
 POST /api/match (UserProfile)
-  → preFilter:  score every occupation against the profile → top candidates
-  → AI re-rank: (optional, needs OPENROUTER_API_KEY) → top 8 with explanations
-  → fallback:   (no API key) → top 8 by score
+  → preFilter:  score every occupation against the profile → top 60 candidates
+  → AI re-rank: (needs an LLM, see below) → 5 to 20 matches with explanations
+  → fallback:   (no LLM, daily budget used up, or rate limit hit) → top matches by score
 ```
 
-The backend also exposes helper endpoints for training vacancies
-(`POST /api/vacancies`, via the Arbeitsagentur Jobsuche API), reverse geocoding
-(`POST /api/reverse-geocode`, via Nominatim) and occupation lookup
-(`GET /api/occupations/:id`).
+The LLM is either Amazon Bedrock (`LLM_PROVIDER=bedrock`, used in production) or
+[OpenRouter](https://openrouter.ai/) (default, needs `OPENROUTER_API_KEY`).
+
+### Pages
+
+| Path                                   | What                                               |
+| -------------------------------------- | -------------------------------------------------- |
+| `/`                                    | Landing page                                       |
+| `/start` and following                 | Questionnaire, results, vacancies, profile         |
+| `/impressum`, `/datenschutz`, `/about` | Legal notice, privacy policy, about                |
+| `/stats`                               | Usage figures, behind the app password             |
+| `/eval`, `/personas`                   | Internal tools, switched off in the AWS deployment |
+
+### API
+
+| Route                                                                                 | What                                                      |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `POST /api/match`                                                                     | Ranking for a profile                                     |
+| `POST /api/profile/short-description`, `POST /api/occupations/:id/match-explanations` | LLM texts for profile and occupation                      |
+| `GET /api/occupations/:id`, `GET /results/:id`                                        | Occupation data, server-rendered preview for shared links |
+| `GET /api/shared-match`, `GET /api/shared-vacancies`                                  | Shared links                                              |
+| `POST /api/vacancies`, `GET /api/vacancies/:refnr`                                    | Vacancies via the Arbeitsagentur Jobsuche API             |
+| `POST /api/reverse-geocode`                                                           | Postcode for coordinates, via Nominatim                   |
+| `GET /api/image-proxy`                                                                | Occupation photos from BERUFENET                          |
+| `POST /api/contact`                                                                   | Contact form, forwarded to HubSpot                        |
+| `POST /api/event`, `GET /api/stats`                                                   | Anonymous usage counters (write / read with password)     |
+| `POST /api/unlock`                                                                    | Password check for `/stats`                               |
+| `GET /api/health`                                                                     | Health check                                              |
+
+All public routes are rate limited per client address; request bodies are capped at 256 KB.
+
+### Anonymous usage figures
+
+The app reports only the name of an event (for example `view_start` or `pdf_profile`,
+full list in `shared/src/usageEvents.ts`) to `POST /api/event`. The server keeps one
+counter per day and event in DynamoDB: no IP address, no identifier, no cookie.
+Browsers that send "Do Not Track" or "Global Privacy Control" are not counted.
+`/stats` shows the figures and offers a CSV download. Without `USAGE_EVENTS_TABLE`
+(local development) nothing is counted.
 
 ## Prerequisites
 
@@ -81,7 +118,7 @@ The backend also exposes helper endpoints for training vacancies
 ## Installation
 
 ```bash
-git clone https://github.com/technologiestiftung/azuki.git
+git clone https://github.com/impactfork/azuki.git
 cd azuki
 npm run install:all
 ```
@@ -90,12 +127,16 @@ npm run install:all
 
 ## Environment variables
 
-The backend reads its configuration from `.env` in the repository root — copy
-`.env.example` and fill in the values you need:
+For local development the backend reads `.env` in the repository root. Copy
+`.env.example`, which documents every variable. The ones you are most likely to need:
 
-- `OPENROUTER_API_KEY` — enables AI re-ranking of matches via
-  [OpenRouter](https://openrouter.ai/). Without it, the pipeline falls back to
-  returning the top matches by score.
+- `OPENROUTER_API_KEY`, or `LLM_PROVIDER=bedrock` with AWS credentials: enables AI
+  ranking and explanations. Without an LLM the pipeline returns the top matches by score.
+- `APP_PASSWORD`: protects `/api/stats` (and locally `/api/eval*`, `/api/personas*`).
+  Ten wrong attempts from one address lock these routes for ten minutes.
+- `HUBSPOT_MOCK_SUBMIT=true`: logs contact requests instead of sending them.
+
+In the AWS deployment these values come from `sst.config.ts` and SST secrets, not from `.env`.
 
 ## Development
 
@@ -105,14 +146,22 @@ npm run dev:frontend   # Vite dev server only
 npm run dev:backend    # backend only (tsx watch)
 ```
 
-The frontend is served by Vite and proxies `/api` to the backend on port `3001`.
+The frontend is served by Vite and proxies `/api` and `/results/<id>` to the backend on port `3001`.
 
 Useful data scripts (regenerate the bundled occupation data):
 
 ```bash
 npm run data:fetch-berufe                  # refresh the occupation catalogue
-npm run data:generate-short-descriptions   # regenerate short descriptions (needs OPENROUTER_API_KEY)
+npm run data:generate-short-descriptions   # fill in missing short descriptions (needs an LLM)
+npm run data:generate-task-bullets         # fill in missing task bullets (needs an LLM)
+npm run data:build-dazubi                  # rebuild the DAZUBI-derived data (also runs on npm install)
 ```
+
+The workflow `.github/workflows/refresh-berufe.yml` runs these every quarter and opens a
+pull request with the result. With the repository variable `AWS_BEDROCK_ROLE_ARN` set it
+uses Bedrock through GitHub OIDC, otherwise the secret `OPENROUTER_API_KEY`. The pull
+request comes from a bot, so its pipeline run has to be approved once ("Approve and run")
+before it can be merged.
 
 ### Build & format
 
@@ -124,17 +173,46 @@ npm run prettier   # format
 
 ## Deployment
 
-AzuKi ships to [Vercel](https://vercel.com/) as a single app: the frontend is served as
-static assets and the backend runs as a serverless function
-(`api/_handler.ts`). The build is driven by [`vercel.json`](./vercel.json).
+This fork runs on AWS in `eu-central-1`, defined in [`sst.config.ts`](./sst.config.ts)
+([SST](https://sst.dev/) v3):
+
+- one CloudFront distribution: `/api` and `/results` go to a Lambda function, everything
+  else to the static frontend
+- DynamoDB tables for the daily LLM token budget, rate limits and usage counters
+- Amazon Bedrock (EU inference profile) for the LLM calls
+
+Deployment is manual, there is no automatic deployment from `main`:
+
+```bash
+npm run aws:deploy   # builds the frontend, then `sst deploy --stage production`
+```
+
+You need AWS credentials for the target account. Secrets are set once per stage:
+
+```bash
+npx sst secret set AppPassword <value> --stage production            # password for /stats
+npx sst secret set OriginSecret <random value> --stage production    # shared secret between CloudFront and the Lambda
+npx sst secret set HubspotFormsSubmitUrl <url> --stage production    # contact form target; empty = contact form returns an error
+```
+
+`AppPassword` and `OriginSecret` are required; the Lambda refuses to start without them.
+The internal tools `/eval` and `/personas` are switched off in this deployment
+(`INTERNAL_TOOLS=off`); they need the Supabase database of the original project.
+
+The Vercel setup of the original project (`vercel.json`, `api/_handler.ts`,
+`scripts/vercel-build.mjs`) is kept unchanged to stay close to upstream, but this fork
+does not deploy to Vercel.
 
 ## Tests
 
 ```bash
-npm run test:unit   # Vitest unit tests
+npm run test:unit   # Vitest unit tests (run in CI)
 npm run test:e2e    # Playwright end-to-end tests
 npm run test:a11y   # Playwright + axe accessibility tests
 ```
+
+The end-to-end tests are still the placeholders of the project template and are not
+part of the CI pipeline.
 
 ## Contributing
 

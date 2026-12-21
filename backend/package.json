@@ -20,9 +20,9 @@
 		"@azuki/shared": "*",
 		"@hono/node-server": "1.19.17",
 		"@supabase/supabase-js": "^2.105.1",
-		"hono": "4.13.8",
+		"hono": "4.13.27",
 		"openai": "6.33.0",
-		"zod": "4.3.6"
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@technologiestiftung/eslint-config": "0.3.1",

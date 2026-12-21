@@ -7,9 +7,11 @@
  *
  * Deploy:  npm run aws:deploy   (builds frontend + SPA template, then sst deploy)
  * Secrets: npx sst secret set AppPassword <value> --stage production
+ *          npx sst secret set OriginSecret <random value> --stage production
  *          npx sst secret set HubspotFormsSubmitUrl <url> --stage production
  *
- * The Vercel deployment (vercel.json, api/_handler.ts) is left untouched.
+ * The Vercel files of the original project (vercel.json, api/_handler.ts) are
+ * left untouched; this fork does not deploy there.
  */
 export default $config({
 	app(input) {
@@ -27,8 +29,8 @@ export default $config({
 		};
 	},
 	async run() {
-		// Guards the internal /api/eval and /api/personas routes; production
-		// refuses to start without it.
+		// Guards /api/stats (and the internal routes where they are enabled);
+		// production refuses to start without it.
 		const appPassword = new sst.Secret("AppPassword");
 		// Contact form → JOBLINGE HubSpot. Empty: everything else works, the
 		// contact form returns an error.
@@ -124,12 +126,9 @@ export default $config({
 								"token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
 								// The org issues immutable subjects (owner and repo with
 								// their numeric ids), so a renamed or re-created repo of
-								// the same name can't assume the role. The plain form
-								// stays for the case that the org switches this off.
-								"token.actions.githubusercontent.com:sub": [
+								// the same name can't assume the role.
+								"token.actions.githubusercontent.com:sub":
 									"repo:impactfork@130452523/azuki@1467283055:ref:refs/heads/main",
-									"repo:impactfork/azuki:ref:refs/heads/main",
-								],
 							},
 						},
 					},
@@ -161,6 +160,11 @@ export default $config({
 					// Both overwrite any client-sent value. x-azuki-viewer-ip is
 					// what rate limiting keys on (backend/src/rateLimit.ts).
 					injection: $interpolate`event.request.headers["x-azuki-origin"] = { value: ${originSecret.value.apply((value) => JSON.stringify(value))} }; event.request.headers["x-azuki-viewer-ip"] = { value: event.viewer.ip };`,
+				},
+				viewerResponse: {
+					// Security headers for every response. A full Content-Security-
+					// Policy is not set here; the image proxy sets its own.
+					injection: `var h = event.response.headers; h["strict-transport-security"] = { value: "max-age=31536000; includeSubDomains" }; h["x-content-type-options"] = { value: "nosniff" }; h["referrer-policy"] = { value: "strict-origin-when-cross-origin" }; h["x-frame-options"] = { value: "SAMEORIGIN" }; h["permissions-policy"] = { value: "camera=(), microphone=(), payment=()" };`,
 				},
 			},
 		});

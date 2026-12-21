@@ -8,6 +8,16 @@ interface ContactCardSuccessViewProps {
 	fillHeight?: boolean;
 }
 
+// Die Adresse stammt aus der Eingabe und landet in einem HTML-Text.
+function escapeHtml(value: string): string {
+	return value
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
+}
+
 export function ContactCardSuccessView({
 	email,
 	onContinue,
@@ -15,7 +25,7 @@ export function ContactCardSuccessView({
 }: ContactCardSuccessViewProps) {
 	const descriptionHtml = content[
 		"results.contactCard.bottomSheet.success.description"
-	].replace("{email}", email);
+	].replace("{email}", () => escapeHtml(email));
 
 	return (
 		<div

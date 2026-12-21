@@ -113,3 +113,40 @@ describe("rate limiting fails open with no determinable client identity", () => 
 		}
 	});
 });
+
+describe("LLM route rate limiting", () => {
+	it("returns 429 on /api/profile/short-description beyond the per-IP limit", async () => {
+		const app = await loadApp();
+		const statuses: number[] = [];
+		for (let i = 0; i < 41; i++) {
+			const res = await app.request("/api/profile/short-description", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"x-forwarded-for": "1.2.3.4",
+				},
+				body: JSON.stringify({}),
+			});
+			statuses.push(res.status);
+		}
+		expect(statuses.slice(0, 40)).not.toContain(429);
+		expect(statuses[40]).toBe(429);
+	});
+
+	it("keeps answering /api/match beyond the limit", async () => {
+		const app = await loadApp();
+		const statuses = new Set<number>();
+		for (let i = 0; i < 45; i++) {
+			const res = await app.request("/api/match", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"x-forwarded-for": "1.2.3.4",
+				},
+				body: JSON.stringify({}),
+			});
+			statuses.add(res.status);
+		}
+		expect(statuses.has(429)).toBe(false);
+	});
+});

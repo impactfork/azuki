@@ -35,14 +35,22 @@ export default $config({
 		const hubspotFormsSubmitUrl = new sst.Secret("HubspotFormsSubmitUrl", "");
 		// Shared secret CloudFront adds to every request (router edge injection
 		// below). The Lambda rejects requests without it, so its public Function
-		// URL can't be called directly and CloudFront-Viewer-Address (used for
-		// rate limiting) can't be spoofed.
+		// URL can't be called directly and x-azuki-viewer-ip (used for rate
+		// limiting) can't be spoofed.
 		const originSecret = new sst.Secret("OriginSecret");
 
 		// Daily token budget (backend/src/ai/dailyBudget.ts), one item per UTC day
 		const llmBudget = new sst.aws.Dynamo("LlmBudget", {
 			fields: { day: "string" },
 			primaryIndex: { hashKey: "day" },
+			ttl: "expiresAt",
+		});
+
+		// Rate limit counters shared by all Lambda instances
+		// (backend/src/rateLimit.ts), one item per route, client and window
+		const rateLimit = new sst.aws.Dynamo("RateLimit", {
+			fields: { id: "string" },
+			primaryIndex: { hashKey: "id" },
 			ttl: "expiresAt",
 		});
 
@@ -60,13 +68,14 @@ export default $config({
 			// Ranking takes ~10–20 s; matches Vercel's maxDuration
 			timeout: "60 seconds",
 			url: true,
-			link: [llmBudget],
+			link: [llmBudget, rateLimit],
 			environment: {
 				NODE_ENV: "production",
 				LLM_PROVIDER: "bedrock",
 				BEDROCK_MODEL_ID: bedrockModel,
 				BEDROCK_EFFORT: "low",
 				LLM_BUDGET_TABLE: llmBudget.name,
+				RATE_LIMIT_TABLE: rateLimit.name,
 				// ~270 rankings or ~25–30 USD per day, like the former OpenRouter cap
 				LLM_DAILY_TOKEN_LIMIT: "10000000",
 				APP_PASSWORD: appPassword.value,
@@ -133,8 +142,9 @@ export default $config({
 		const router = new sst.aws.Router("Router", {
 			edge: {
 				viewerRequest: {
-					// Overwrites any client-sent value
-					injection: $interpolate`event.request.headers["x-azuki-origin"] = { value: ${originSecret.value.apply((value) => JSON.stringify(value))} };`,
+					// Both overwrite any client-sent value. x-azuki-viewer-ip is
+					// what rate limiting keys on (backend/src/rateLimit.ts).
+					injection: $interpolate`event.request.headers["x-azuki-origin"] = { value: ${originSecret.value.apply((value) => JSON.stringify(value))} }; event.request.headers["x-azuki-viewer-ip"] = { value: event.viewer.ip };`,
 				},
 			},
 		});

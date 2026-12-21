@@ -24,7 +24,7 @@
 		"eval:audit-personas": "npx tsx scripts/audit-personas.ts",
 		"eval:rescore": "npx tsx scripts/rescore-snapshot.ts",
 		"aws:build": "node scripts/aws-build.mjs",
-		"aws:deploy": "npm run aws:build && sst deploy --stage production; git checkout -- backend/src/generated/spaIndexTemplate.ts"
+		"aws:deploy": "npm run aws:build && sst deploy --stage production; rc=$?; git checkout -- backend/src/generated/spaIndexTemplate.ts; exit $rc"
 	},
 	"workspaces": [
 		"shared",

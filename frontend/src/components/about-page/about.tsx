@@ -2,8 +2,8 @@ import { useState, type UIEvent } from "react";
 import { Footer } from "../footer/Footer";
 import { content } from "../../content";
 import { BottomNav } from "../bottom-nav/BottomNav";
-import { useNavigate } from "react-router-dom";
 import { ROUTE_PATHS } from "../../routing/routes";
+import { useGoBack } from "../../routing/useGoBack";
 import { useOccupationDetailScroll } from "../results-page/occupation-detail/useOccupationDetailScroll";
 import {
 	CollapsingHeaderTopRow,
@@ -23,7 +23,7 @@ const DATA_SOURCE_PARAGRAPH_KEYS = [
 ] as const;
 
 export const AboutPage = () => {
-	const navigate = useNavigate();
+	const goBack = useGoBack(ROUTE_PATHS.root);
 	const { collapseProgress, onScroll } = useOccupationDetailScroll();
 	const [isScrolledAway, setIsScrolledAway] = useState(false);
 	const { titleRef, titleRevealProgress, updateTitleReveal } =
@@ -51,7 +51,7 @@ export const AboutPage = () => {
 						<SecondaryIconButton
 							iconSrc="/icons/arrow-back-black.svg"
 							ariaLabel={content["about.backButton.ariaLabel"]}
-							onClick={() => navigate(ROUTE_PATHS.profile)}
+							onClick={goBack}
 							className="transition-[background-color] duration-150"
 							style={expandedButtonBackgroundStyle(collapseProgress)}
 						/>
@@ -83,6 +83,12 @@ export const AboutPage = () => {
 						__html: content["about.description.p2"],
 					}}
 				/>
+				<p
+					className={`text-lg px-[18px] py-2 ${LINK_STYLES}`}
+					dangerouslySetInnerHTML={{
+						__html: content["about.description.operator"],
+					}}
+				/>
 				<section className="flex flex-col gap-2 px-[18px] py-2">
 					<h2 className="text-2xl font-semibold">
 						{content["about.dataSources.title"]}
@@ -102,6 +108,12 @@ export const AboutPage = () => {
 				<div className="flex flex-col gap-8 px-[18px] pt-8 pb-16">
 					<div className="flex flex-col gap-4 items-start">
 						<span className="text-sm font-medium text-sky-shade-170">
+							{content["about.logobanner.operatedBy"]}
+						</span>
+						<img src="/logos/joblinge-logo.svg" alt="" />
+					</div>
+					<div className="flex flex-col gap-4 items-start">
+						<span className="text-sm font-medium text-sky-shade-170">
 							{content["about.logobanner.projectOf"]}
 						</span>
 						<img
@@ -114,16 +126,11 @@ export const AboutPage = () => {
 						<span className="text-sm font-medium text-sky-shade-170">
 							{content["about.logobanner.developedBy"]}
 						</span>
-						<div className="flex gap-8 justify-between">
-							<img
-								src={content["about.logobanner.cityLabBerlin.logoLink"]}
-								alt=""
-								className="h-12"
-							/>
-							<div className="flex items-center justify-center h-12">
-								<img src="/logos/joblinge-logo.svg" alt="" />
-							</div>
-						</div>
+						<img
+							src={content["about.logobanner.cityLabBerlin.logoLink"]}
+							alt=""
+							className="h-12"
+						/>
 					</div>
 					<div className="flex flex-col gap-4 items-start">
 						<span className="text-sm font-medium text-sky-shade-170">

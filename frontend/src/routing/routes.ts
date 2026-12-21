@@ -28,6 +28,8 @@ export const ROUTE_PATHS = {
 	profile: "/profile",
 	about: "/about",
 	contact: "/contact",
+	imprint: "/impressum",
+	privacy: "/datenschutz",
 } as const;
 
 export const RESULTS_PATH_PREFIX = "/results" as const;

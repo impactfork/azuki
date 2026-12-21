@@ -50,13 +50,14 @@ export const content = {
 	"profile.edit.open.ariaLabel": "Profil bearbeiten öffnen",
 	"profile.edit.bottomSheet.ariaLabel": "Profil bearbeiten",
 	// Footer
+	"footer.ariaLabel": "Rechtliches und Infos",
 	"footer.about": "Über das Projekt",
 	"footer.feedback": "Feedback geben",
 	"footer.feedback.link": "",
 	"footer.imprint": "Impressum",
-	"footer.imprint.link": "https://plan-a.jetzt/impressum/",
+	"footer.imprint.link": "/impressum",
 	"footer.privacyPolicy": "Datenschutz",
-	"footer.privacyPolicy.link": "https://plan-a.jetzt/datenschutz/",
+	"footer.privacyPolicy.link": "/datenschutz",
 
 	// Common
 	"common.multiSelect.subline": "Wähle alle aus, die zutreffen.",
@@ -574,7 +575,7 @@ export const content = {
 	"results.contactCard.bottomSheet.marketing.label":
 		"Ich stimme zu, von PLAN A über Angebote und andere Inhalte benachrichtigt zu werden.",
 	"results.contactCard.bottomSheet.privacy.notice":
-		"Weitere Informationen zu unseren Datenschutzverfahren und dazu, wie wir deine Privatsphäre schützen und respektieren, findest du in unserer <a href='https://plan-a.jetzt/datenschutz/' target='_blank' rel='noopener noreferrer'>Datenschutzrichtlinie</a>.",
+		"Weitere Informationen zu unseren Datenschutzverfahren und dazu, wie wir deine Privatsphäre schützen und respektieren, findest du in unserer <a href='/datenschutz' target='_blank' rel='noopener noreferrer'>Datenschutzerklärung</a>.",
 	"results.contactCard.bottomSheet.submit": "Kontaktdaten senden",
 	"results.contactCard.bottomSheet.lock.alt": "Schloss",
 	"results.contactCard.bottomSheet.dataProtection":
@@ -807,6 +808,8 @@ export const content = {
 		"AzuKi ist eine KI-gestützte Anwendung, die jungen Menschen hilft einen passenden Ausbildungsberuf zu finden. Nach einigen Fragen zu Schulbildung, Interessen, Stärken, Arbeitserfahrung und Erwartungen an den zukünftigen Beruf wird ein Profil erstellt. Basierend auf diesem Profil schlägt die KI passende Ausbildungsberufe vor und zeigt freie Stellen in der Nähe.",
 	"about.description.p2":
 		"Das Projekt ist eine Kollaboration mit <a href='https://joblinge.de' target='_blank'>Joblinge Berlin</a>, gefördert von der <a href='https://www.civic-innovation.de/' target='_blank'>Civic Innovation Platform</a> des <a href='https://www.bmas.de/' target='_blank'>Bundesministerium für Arbeit und Soziales</a>.",
+	"about.description.operator":
+		"AzuKi wird von der <a href='https://joblinge.de' target='_blank' rel='noopener noreferrer'>JOBLINGE gAG Berlin</a> betrieben. Entwickelt hat es das CityLAB Berlin.",
 	"about.dataSources.title": "Woher kommen die Infos?",
 	"about.dataSources.p1":
 		"AzuKi nutzt Daten des Informationsportals <a href='https://web.arbeitsagentur.de/berufenet/' target='_blank' rel='noopener noreferrer'>BERUFENET</a> sowie der <a href='https://www.arbeitsagentur.de/jobsuche/' target='_blank' rel='noopener noreferrer'>Jobsuche</a> der Bundesagentur für Arbeit. So findest du Infos zu Ausbildungsberufen und freien Stellen an einem Ort. Auch die Fotos zu den Berufen stammen aus BERUFENET. Die typischen Aufgaben hat eine KI in einfacher Sprache zusammengefasst. Den Originaltext findest du bei jedem Beruf über den Link zu BERUFENET. Welche Berufe zu dir passen, schlägt ein KI-Modell vor. Dafür bekommt es deine Antworten aus den Fragen und eine Vorauswahl passender Ausbildungsberufe.",
@@ -817,11 +820,38 @@ export const content = {
 	"about.dataSources.p4":
 		"AzuKi wurde vom CityLAB Berlin als Open-Source Projekt entwickelt. Mehr Infos unter: <a href='https://citylab-berlin.org/projekte/azuki' target='_blank' rel='noopener noreferrer'>https://citylab-berlin.org/projekte/azuki</a>",
 	"about.logobanner.projectOf": "Ein Projekt der",
-	"about.logobanner.technologieStiftungBerlin.logoLink":
-		"https://logos.citylab-berlin.org/logo-technologiestiftung-berlin-de.svg",
 	"about.logobanner.developedBy": "Entwickelt von",
-	"about.logobanner.cityLabBerlin.logoLink":
-		"https://logos.citylab-berlin.org/logo-citylab-color.svg",
+	"about.logobanner.cityLabBerlin.logoLink": "/logos/citylab-logo.svg",
+	"about.logobanner.operatedBy": "Betrieben von",
 	"about.logobanner.sponsoredBy": "Gefördert durch",
-	"about.backButton.ariaLabel": "Zurück zur Profil-Ansicht",
+	"about.backButton.ariaLabel": "Zurück",
+	// landing page
+	"landing.nav.about": "Über AzuKi",
+	"landing.hero.title": "Finde eine Ausbildung, die zu dir passt",
+	"landing.hero.description":
+		"Beantworte ein paar Fragen. AzuKi zeigt dir Berufe, die zu deinen Stärken passen, und freie Stellen in deiner Nähe.",
+	"landing.hero.cta": "Los geht's",
+	"landing.hero.hint": "Ohne Anmeldung.",
+	"landing.steps.title": "So funktioniert's",
+	"landing.steps.1.title": "Fragen beantworten",
+	"landing.steps.1.description":
+		"Was du gern machst, was du gut kannst und was dir wichtig ist.",
+	"landing.steps.2.title": "Dein Profil ansehen",
+	"landing.steps.2.description":
+		"AzuKi fasst deine Stärken zusammen. Du kannst deine Antworten jederzeit ändern.",
+	"landing.steps.3.title": "Berufe entdecken",
+	"landing.steps.3.description":
+		"Passende Ausbildungen mit Erklärung und freien Stellen.",
+	"landing.data.title": "Deine Daten",
+	"landing.data.description":
+		"Kein Konto, keine Cookies, kein Tracking. Deine Antworten werden bei uns nicht gespeichert.",
+	"landing.data.link": "Mehr zum Datenschutz",
+	"landing.professionals.title": "Für Lehrkräfte und Beratende",
+	"landing.professionals.description":
+		"AzuKi eignet sich für den Unterricht und die Berufsberatung.",
+	"landing.professionals.link": "Mehr über AzuKi",
+	// legal pages
+	"legal.backButton.ariaLabel": "Zurück",
+	"legal.imprint.title": "Impressum",
+	"legal.privacy.title": "Datenschutz",
 };

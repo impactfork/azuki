@@ -24,7 +24,7 @@ export function ContactPage() {
 	// a QR visitor without one goes to the app entry point, not /start, so that
 	// whatever gate sits on the root still applies.
 	const goToApp = () => {
-		navigate(hasProfileSession() ? ROUTE_PATHS.profile : ROUTE_PATHS.root);
+		navigate(hasProfileSession() ? ROUTE_PATHS.profile : ROUTE_PATHS.start);
 	};
 
 	const handleScroll = (event: UIEvent<HTMLDivElement>) => {

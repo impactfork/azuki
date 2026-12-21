@@ -24,6 +24,9 @@ import { isVacanciesSectionPath, ROUTE_PATHS } from "./routing/routes";
 import { Profile } from "./profile/Profile";
 import { AboutPage } from "./components/about-page/about";
 import { ContactPage } from "./components/contact-card/ContactPage";
+import { LandingPage } from "./components/landing-page/LandingPage";
+import { ImprintPage } from "./components/legal-pages/ImprintPage";
+import { PrivacyPage } from "./components/legal-pages/PrivacyPage";
 import { PreferredJobsStep } from "./components/competence-profile/steps/PreferredJobsStep";
 
 const LoadingScreen = lazy(() =>
@@ -49,6 +52,7 @@ function App() {
 	return (
 		<div
 			className={
+				location.pathname === ROUTE_PATHS.root ||
 				location.pathname === ROUTE_PATHS.eval ||
 				location.pathname.startsWith("/personas")
 					? "w-full min-h-[100dvh] bg-white relative"
@@ -57,10 +61,7 @@ function App() {
 		>
 			<div key={location.pathname} className="animate-fadeIn h-full">
 				<Routes>
-					<Route
-						path={ROUTE_PATHS.root}
-						element={<Navigate to={ROUTE_PATHS.start} replace />}
-					/>
+					<Route path={ROUTE_PATHS.root} element={<LandingPage />} />
 					<Route path={ROUTE_PATHS.start} element={<StartScreen />} />
 					<Route
 						path={ROUTE_PATHS.educationInSchool}
@@ -145,6 +146,8 @@ function App() {
 					/>
 					<Route path={ROUTE_PATHS.about} element={<AboutPage />} />
 					<Route path={ROUTE_PATHS.contact} element={<ContactPage />} />
+					<Route path={ROUTE_PATHS.imprint} element={<ImprintPage />} />
+					<Route path={ROUTE_PATHS.privacy} element={<PrivacyPage />} />
 					<Route
 						path="*"
 						element={<Navigate to={ROUTE_PATHS.start} replace />}

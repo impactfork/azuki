@@ -159,8 +159,7 @@ export async function resolveLocationFromCoordinates(
 			headers: {
 				Accept: "application/json",
 				"Accept-Language": "de",
-				"User-Agent":
-					"Azuki/1.0 (https://github.com/technologiestiftung/azuki)",
+				"User-Agent": "AzuKi/1.0 (+https://www.azuki-app.de/impressum)",
 			},
 			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		});

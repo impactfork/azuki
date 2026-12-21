@@ -3,8 +3,12 @@ import { Hono } from "hono";
 
 const send = vi.fn();
 vi.mock("@aws-sdk/client-dynamodb", () => ({
-	DynamoDBClient: vi.fn(() => ({ send })),
-	UpdateItemCommand: vi.fn((input) => ({ input })),
+	DynamoDBClient: vi.fn(function () {
+		return { send };
+	}),
+	UpdateItemCommand: vi.fn(function (input) {
+		return { input };
+	}),
 }));
 
 const {

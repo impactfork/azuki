@@ -174,7 +174,7 @@ npm run prettier   # format
 ## Deployment
 
 This fork runs on AWS in `eu-central-1`, defined in [`sst.config.ts`](./sst.config.ts)
-([SST](https://sst.dev/) v3):
+([SST](https://sst.dev/) v4):
 
 - one CloudFront distribution: `/api` and `/results` go to a Lambda function, everything
   else to the static frontend

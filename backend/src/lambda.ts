@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
-import { handle } from "hono/aws-lambda";
+import { handle } from "@hono/aws-lambda";
 import app from "./app.js";
 import { SPA_INDEX_HTML } from "./generated/spaIndexTemplate.js";
 import { VERIFIED_VIEWER_IP } from "./rateLimit.js";

@@ -200,6 +200,24 @@ npx sst secret set AlertEmail <address> --stage production           # recipient
 The internal tools `/eval` and `/personas` are switched off in this deployment
 (`INTERNAL_TOOLS=off`); they need the Supabase database of the original project.
 
+### Custom domain
+
+`www.azuki-app.de` is the canonical name; `azuki-app.de` redirects to it. The
+domain and its Route 53 zone live in the same AWS account. `sst.config.ts`
+attaches both names and a certificate to CloudFront but does not manage the
+zone's address records (`dns: false`), so a deploy never moves traffic.
+
+Traffic follows two records in the zone:
+
+| Record             | Points to                                                        |
+| ------------------ | ---------------------------------------------------------------- |
+| `www.azuki-app.de` | the router distribution (`distributionDomain` in the SST output) |
+| `azuki-app.de`     | the redirect distribution SST creates for `redirects`            |
+
+Both are set as alias records (type A and AAAA). To move the domain elsewhere,
+point these two records at the new target; nothing in this repository has to
+change first.
+
 ### Monitoring
 
 `sst.config.ts` sets up mail alerts (to `AlertEmail`, via an SNS topic whose

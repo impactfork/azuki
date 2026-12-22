@@ -193,11 +193,26 @@ You need AWS credentials for the target account. Secrets are set once per stage:
 npx sst secret set AppPassword <value> --stage production            # password for /stats
 npx sst secret set OriginSecret <random value> --stage production    # shared secret between CloudFront and the Lambda
 npx sst secret set HubspotFormsSubmitUrl <url> --stage production    # contact form target; empty = contact form returns an error
+npx sst secret set AlertEmail <address> --stage production           # recipient of alarm and budget mails
 ```
 
 `AppPassword` and `OriginSecret` are required; the Lambda refuses to start without them.
 The internal tools `/eval` and `/personas` are switched off in this deployment
 (`INTERNAL_TOOLS=off`); they need the Supabase database of the original project.
+
+### Monitoring
+
+`sst.config.ts` sets up mail alerts (to `AlertEmail`, via an SNS topic whose
+subscription has to be confirmed once by mail):
+
+- the backend Lambda fails, times out or is throttled
+- a contact request did not reach HubSpot
+- the daily LLM token budget is used up
+- the LLM ranking fails repeatedly and falls back to the rule-based order
+- the monthly Bedrock cost for the model passes 50 USD, or is forecast to pass 100 USD
+
+Availability from outside is checked by an external uptime monitor on `/` and
+`/api/health`; that monitor is not part of this repository.
 
 The Vercel setup of the original project (`vercel.json`, `api/_handler.ts`,
 `scripts/vercel-build.mjs`) is kept unchanged to stay close to upstream, but this fork

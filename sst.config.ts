@@ -9,6 +9,7 @@
  * Secrets: npx sst secret set AppPassword <value> --stage production
  *          npx sst secret set OriginSecret <random value> --stage production
  *          npx sst secret set HubspotFormsSubmitUrl <url> --stage production
+ *          npx sst secret set AlertEmail <address> --stage production
  *
  * The Vercel files of the original project (vercel.json, api/_handler.ts) are
  * left untouched; this fork does not deploy there.
@@ -40,6 +41,9 @@ export default $config({
 		// URL can't be called directly and x-azuki-viewer-ip (used for rate
 		// limiting) can't be spoofed.
 		const originSecret = new sst.Secret("OriginSecret");
+		// Recipient of alarm and budget mails. A secret because this repo is
+		// public.
+		const alertEmail = new sst.Secret("AlertEmail");
 
 		// Daily token budget (backend/src/ai/dailyBudget.ts), one item per UTC day
 		const llmBudget = new sst.aws.Dynamo("LlmBudget", {
@@ -174,6 +178,139 @@ export default $config({
 		new sst.aws.StaticSite("Web", {
 			path: "frontend/dist",
 			router: { instance: router },
+		});
+
+		// --- Alarms ---------------------------------------------------------
+		// Availability from outside is checked by an external uptime monitor on
+		// /api/health; the alarms here cover what that check can't see.
+		const alertTopic = new aws.sns.Topic("Alerts", {
+			displayName: "AzuKi Alerts",
+		});
+		new aws.sns.TopicSubscription("AlertEmail", {
+			topic: alertTopic.arn,
+			protocol: "email",
+			endpoint: alertEmail.value,
+		});
+
+		// Crashes and timeouts of the backend
+		new aws.cloudwatch.MetricAlarm("ApiErrorAlarm", {
+			alarmDescription:
+				"AzuKi: Backend-Lambda meldet Fehler oder Zeitüberschreitungen",
+			namespace: "AWS/Lambda",
+			metricName: "Errors",
+			dimensions: { FunctionName: api.name },
+			statistic: "Sum",
+			period: 300,
+			evaluationPeriods: 2,
+			threshold: 5,
+			comparisonOperator: "GreaterThanThreshold",
+			treatMissingData: "notBreaching",
+			alarmActions: [alertTopic.arn],
+			okActions: [alertTopic.arn],
+		});
+		new aws.cloudwatch.MetricAlarm("ApiThrottleAlarm", {
+			alarmDescription: "AzuKi: Backend-Lambda wird gedrosselt",
+			namespace: "AWS/Lambda",
+			metricName: "Throttles",
+			dimensions: { FunctionName: api.name },
+			statistic: "Sum",
+			period: 300,
+			evaluationPeriods: 1,
+			threshold: 0,
+			comparisonOperator: "GreaterThanThreshold",
+			treatMissingData: "notBreaching",
+			alarmActions: [alertTopic.arn],
+		});
+
+		// Failures the backend handles itself and only logs: the user gets a
+		// fallback or an error message, the Lambda does not fail.
+		const apiLogGroup = api.nodes.logGroup.apply((group) => {
+			if (!group) throw new Error("Api function has no log group");
+			return group.name;
+		});
+		const logAlarms = [
+			{
+				// A contact request that did not reach HubSpot is a lost lead
+				id: "ContactFailed",
+				pattern: '"HubSpot contact submission failed"',
+				threshold: 0,
+				description: "AzuKi: Kontaktanfrage kam nicht bei HubSpot an",
+			},
+			{
+				// LLM_DAILY_TOKEN_LIMIT reached: rankings fall back to the
+				// rule-based order until the next day (UTC)
+				id: "LlmBudgetExhausted",
+				pattern: '"Daily LLM token budget exhausted"',
+				threshold: 0,
+				description: "AzuKi: KI-Tagesbudget aufgebraucht",
+			},
+			{
+				// Bedrock unreachable or answering with errors
+				id: "MatchFallback",
+				pattern: '"Match error, falling back to pre-filter"',
+				threshold: 4,
+				description: "AzuKi: KI-Ranking schlägt wiederholt fehl",
+			},
+		];
+		for (const alarm of logAlarms) {
+			const filter = new aws.cloudwatch.LogMetricFilter(`${alarm.id}Filter`, {
+				logGroupName: apiLogGroup,
+				pattern: alarm.pattern,
+				metricTransformation: {
+					name: `Azuki${alarm.id}`,
+					namespace: "Azuki",
+					value: "1",
+				},
+			});
+			new aws.cloudwatch.MetricAlarm(
+				`${alarm.id}Alarm`,
+				{
+					alarmDescription: alarm.description,
+					namespace: "Azuki",
+					metricName: `Azuki${alarm.id}`,
+					statistic: "Sum",
+					period: 900,
+					evaluationPeriods: 1,
+					threshold: alarm.threshold,
+					comparisonOperator: "GreaterThanThreshold",
+					treatMissingData: "notBreaching",
+					alarmActions: [alertTopic.arn],
+				},
+				{ dependsOn: [filter] },
+			);
+		}
+
+		// Cost: Bedrock is the only part that grows with usage. Filtered by
+		// service, not by the Project tag: the tag is not activated for cost
+		// allocation in the payer account, so a tag filter would see no spend.
+		// The model is also used by other apps in this account.
+		new aws.budgets.Budget("BedrockMonthlyBudget", {
+			budgetType: "COST",
+			limitAmount: "100",
+			limitUnit: "USD",
+			timeUnit: "MONTHLY",
+			costFilters: [
+				{
+					name: "Service",
+					values: ["Claude Sonnet 5.5 (Amazon Bedrock Edition)"],
+				},
+			],
+			notifications: [
+				{
+					comparisonOperator: "GREATER_THAN",
+					threshold: 50,
+					thresholdType: "PERCENTAGE",
+					notificationType: "ACTUAL",
+					subscriberEmailAddresses: [alertEmail.value],
+				},
+				{
+					comparisonOperator: "GREATER_THAN",
+					threshold: 100,
+					thresholdType: "PERCENTAGE",
+					notificationType: "FORECASTED",
+					subscriberEmailAddresses: [alertEmail.value],
+				},
+			],
 		});
 
 		return {

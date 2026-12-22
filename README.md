@@ -112,7 +112,7 @@ Browsers that send "Do Not Track" or "Global Privacy Control" are not counted.
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) `v22.9.0` (see [`.nvmrc`](./.nvmrc) — run `nvm use`)
+- [Node.js](https://nodejs.org/) `v22.22.0` (see [`.nvmrc`](./.nvmrc) — run `nvm use`)
 - npm (ships with Node)
 
 ## Installation

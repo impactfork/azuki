@@ -624,7 +624,10 @@ app.get("/api/shared-vacancies", async (c) => {
 	return c.json(response);
 });
 
-const REFERENZNUMMER_PATTERN = /^[A-Za-z0-9-]+$/;
+// Jobsuche reference numbers contain letters, digits, hyphens and
+// underscores (e.g. "14795-69477_126107-S"). The value is base64-encoded
+// before it reaches the upstream API, so the pattern only keeps junk out.
+const REFERENZNUMMER_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 app.get("/api/vacancies/:refnr", async (c) => {
 	if (!(await isWithinRateLimit(c, isVacancyDetailRequestAllowed))) {

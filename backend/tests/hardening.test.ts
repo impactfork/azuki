@@ -146,6 +146,37 @@ describe("Stellensuche: Grenzen", () => {
 	});
 });
 
+describe("Stellennummer", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	async function statusFor(refnr: string) {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => new Response("{}", { status: 404 })),
+		);
+		const app = await loadApp();
+		const res = await app.request(
+			`/api/vacancies/${encodeURIComponent(refnr)}`,
+		);
+		return res.status;
+	}
+
+	it("nimmt Nummern mit Unterstrich an", async () => {
+		// Kein 400: die Nummer geht an die Jobsuche, die hier 404 meldet.
+		expect(await statusFor("14795-69477_126107-S")).toBe(404);
+		expect(await statusFor("13635-a0f72d29_JB5232168-S")).toBe(404);
+		expect(await statusFor("10000-1200855466-S")).toBe(404);
+	});
+
+	it("lehnt andere Zeichen und überlange Nummern ab", async () => {
+		expect(await statusFor("10000 123")).toBe(400);
+		expect(await statusFor("10000/../x")).toBe(400);
+		expect(await statusFor("a".repeat(65))).toBe(400);
+	});
+});
+
 describe("Anfragegröße", () => {
 	it("lehnt übergroße Anfragen mit 413 ab", async () => {
 		const app = await loadApp();

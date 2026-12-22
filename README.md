@@ -200,6 +200,13 @@ npx sst secret set AlertEmail <address> --stage production           # recipient
 The internal tools `/eval` and `/personas` are switched off in this deployment
 (`INTERNAL_TOOLS=off`); they need the Supabase database of the original project.
 
+### Custom domain
+
+The app is served at `https://www.azuki-app.de`; `azuki-app.de` redirects there.
+Domain and Route 53 zone live in the same AWS account, and `sst.config.ts`
+manages the certificate and the alias records. The `*.cloudfront.net` address
+of the distribution answers 403 by design.
+
 ### Monitoring
 
 `sst.config.ts` sets up mail alerts (to `AlertEmail`, via an SNS topic whose

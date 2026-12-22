@@ -159,6 +159,15 @@ export default $config({
 		// One CloudFront distribution: /api and /results to the Lambda, the rest
 		// to the static frontend (unknown paths fall back to index.html).
 		const router = new sst.aws.Router("Router", {
+			// www is the canonical name, the bare domain redirects to it. Domain
+			// and hosted zone live in this account; SST creates the certificate
+			// and the alias records. With a domain set, SST answers 403 on the
+			// *.cloudfront.net address.
+			domain: {
+				name: "www.azuki-app.de",
+				redirects: ["azuki-app.de"],
+				dns: sst.aws.dns({ zone: "Z07632353S769L7AOGTYQ", override: true }),
+			},
 			edge: {
 				viewerRequest: {
 					// Both overwrite any client-sent value. x-azuki-viewer-ip is

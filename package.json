@@ -33,6 +33,6 @@
 	],
 	"devDependencies": {
 		"exceljs": "^4.4.0",
-		"sst": "3.19.3"
+		"sst": "4.17.2"
 	}
 }

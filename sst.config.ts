@@ -156,9 +156,63 @@ export default $config({
 			}),
 		});
 
+		// Custom domain. www.azuki-app.de is the canonical name, azuki-app.de
+		// redirects to it (same as the former Vercel deployment). The hosted
+		// zone lives in this account.
+		//
+		// `dns: false`: SST only attaches the names and the certificate to
+		// CloudFront and leaves the zone's A/CNAME records alone, so deploying
+		// this does not move any traffic. The switch is done by pointing the two
+		// records at the distributions (see README, "Custom domain").
+		const domainName = "www.azuki-app.de";
+		const redirectDomain = "azuki-app.de";
+		const zone = await aws.route53.getZone({ name: redirectDomain });
+		// CloudFront only accepts certificates from us-east-1
+		const usEast1 = new aws.Provider("UsEast1", { region: "us-east-1" });
+		const domainCert = new aws.acm.Certificate(
+			"DomainCert",
+			{
+				domainName,
+				subjectAlternativeNames: [redirectDomain],
+				validationMethod: "DNS",
+			},
+			{ provider: usEast1 },
+		);
+		const domainCertRecords = [domainName, redirectDomain].map(
+			(name, index) => {
+				const option = domainCert.domainValidationOptions.apply((options) => {
+					const match = options.find((o) => o.domainName === name);
+					if (!match) throw new Error(`No certificate validation for ${name}`);
+					return match;
+				});
+				return new aws.route53.Record(`DomainCertValidation${index}`, {
+					zoneId: zone.zoneId,
+					name: option.resourceRecordName,
+					type: option.resourceRecordType,
+					records: [option.resourceRecordValue],
+					ttl: 300,
+					allowOverwrite: true,
+				});
+			},
+		);
+		const domainCertValidation = new aws.acm.CertificateValidation(
+			"DomainCertValidation",
+			{
+				certificateArn: domainCert.arn,
+				validationRecordFqdns: domainCertRecords.map((record) => record.fqdn),
+			},
+			{ provider: usEast1 },
+		);
+
 		// One CloudFront distribution: /api and /results to the Lambda, the rest
 		// to the static frontend (unknown paths fall back to index.html).
 		const router = new sst.aws.Router("Router", {
+			domain: {
+				name: domainName,
+				redirects: [redirectDomain],
+				dns: false,
+				cert: domainCertValidation.certificateArn,
+			},
 			edge: {
 				viewerRequest: {
 					// Both overwrite any client-sent value. x-azuki-viewer-ip is
@@ -315,6 +369,8 @@ export default $config({
 
 		return {
 			url: router.url,
+			// Target of the www record once the domain is switched over
+			distributionDomain: router.nodes.cdn.nodes.distribution.domainName,
 			api: api.url,
 			dataRefreshRoleArn: dataRefreshRole.arn,
 		};

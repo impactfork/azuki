@@ -6,7 +6,7 @@ import {
 } from "@azuki/shared";
 import { SPA_INDEX_HTML } from "./generated/spaIndexTemplate.js";
 
-const DEFAULT_SITE_TITLE = "Azuki";
+const DEFAULT_SITE_TITLE = "AzuKi";
 const DEFAULT_SITE_DESCRIPTION =
 	"Entdecke Ausbildungsberufe, die zu dir passen, und finde freie Plätze in deiner Nähe.";
 const PLACEHOLDER_IMAGE_PATH = "/illustrations/occupation-placeholder.svg";

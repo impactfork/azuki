@@ -8,9 +8,9 @@
 
 # What is AzuKi?
 
-Azuki is an AI-powered app that helps young people in Berlin find a suitable apprenticeship. After answering a few questions about their education, interests, strengths, previous work experience and expectations of their future jobs, a profile is created. Based on this profile, AzuKi suggests suitable apprenticeships and shows available vacancies nearby.
+AzuKi is an AI-powered app that helps young people in Berlin find a suitable apprenticeship. After answering a few questions about their education, interests, strengths, previous work experience and expectations of their future jobs, a profile is created. Based on this profile, AzuKi suggests suitable apprenticeships and shows available vacancies nearby.
 
-Azuki was built by [CityLAB Berlin](https://citylab-berlin.org/), a project of [Technologiestiftung Berlin](https://www.technologiestiftung-berlin.de/) in collaboration with [JOBLINGE](https://joblinge.de) Berlin. The project was funded by the [Civic Innovation Platform](https://www.civic-innovation.de) of the [Federal Ministry of Labour and Social Affairs](https://www.bmas.de/EN/Home/home.html).
+AzuKi was built by [CityLAB Berlin](https://citylab-berlin.org/), a project of [Technologiestiftung Berlin](https://www.technologiestiftung-berlin.de/) in collaboration with [JOBLINGE](https://joblinge.de) Berlin. The project was funded by the [Civic Innovation Platform](https://www.civic-innovation.de) of the [Federal Ministry of Labour and Social Affairs](https://www.bmas.de/EN/Home/home.html).
 
 **About this repository.** This is the fork that runs the public AzuKi instance. It is operated by JOBLINGE gAG Berlin (the party responsible for the service, see `/impressum` and `/datenschutz` in the app); fairtrainer and impactfork run it on their behalf on AWS. The original project lives at [technologiestiftung/azuki](https://github.com/technologiestiftung/azuki) and is tracked as `upstream`.
 
@@ -176,14 +176,17 @@ npm run prettier   # format
 This fork runs on AWS in `eu-central-1`, defined in [`sst.config.ts`](./sst.config.ts)
 ([SST](https://sst.dev/) v4):
 
-- one CloudFront distribution: `/api` and `/results` go to a Lambda function, everything
-  else to the static frontend
+- one CloudFront distribution for the app: `/api` and `/results` go to a Lambda function,
+  everything else to the static frontend
+- a second, small CloudFront distribution that redirects `azuki-app.de` to
+  `www.azuki-app.de`
 - DynamoDB tables for the daily LLM token budget, rate limits and usage counters
 - Amazon Bedrock (EU inference profile) for the LLM calls
 
 Deployment is manual, there is no automatic deployment from `main`:
 
 ```bash
+npm ci               # always first: deploys the versions from the lockfile, not stale local packages
 npm run aws:deploy   # builds the frontend, then `sst deploy --stage production`
 ```
 

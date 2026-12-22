@@ -11,9 +11,9 @@ const SPA_TEMPLATE = `<!doctype html>
 <html lang="de">
 <head>
 <meta charset="UTF-8" />
-<title>Azuki</title>
+<title>AzuKi</title>
 <meta name="description" content="Default" />
-<meta property="og:title" content="Azuki" />
+<meta property="og:title" content="AzuKi" />
 </head>
 <body><div id="root"></div></body>
 </html>`;
@@ -80,7 +80,7 @@ describe("occupationPreviewPage", () => {
 		expect(html).toContain(
 			'property="og:image" content="https://example.com/image.jpg"',
 		);
-		expect(html).not.toContain('content="Azuki"');
+		expect(html).not.toContain('content="AzuKi"');
 		expect(html).not.toContain('content="Default"');
 	});
 

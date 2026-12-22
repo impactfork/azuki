@@ -17,10 +17,11 @@
   "license": "MIT",
   "description": "",
   "devDependencies": {
+    "@types/node": "22.19.11",
     "@technologiestiftung/eslint-config": "0.3.1",
     "eslint": "9.11.1",
     "globals": "15.10.0",
     "prettier": "3.3.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }
